@@ -1,15 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AppLayout } from "@/components/AppLayout";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useProfile } from "@/hooks/useProfile";
-import { getTrends, Trend, INDUSTRY_LABELS } from "@/services/trends";
+import { getTrends, Trend, INDUSTRY_LABELS, PlatformStatus } from "@/services/trends";
 import { supabase } from "@/integrations/supabase/client";
-import { Loader2, Play, RefreshCw, ExternalLink, Newspaper, TrendingUp, Wand2 } from "lucide-react";
+import { TrendCardMedia } from "@/components/TrendCardMedia";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Info, Play, RefreshCw, ExternalLink, Newspaper, TrendingUp, Wand2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { TrendPreviewDialog } from "@/components/TrendPreviewDialog";
 
 interface NewsItem {
   title: string;
@@ -19,21 +20,34 @@ interface NewsItem {
   description?: string;
 }
 
+function normalizeHashtag(h: string): string {
+  return h.replace(/^#+/u, "").trim().toLowerCase();
+}
+
 const Trends = () => {
   const { profile } = useProfile();
   const navigate = useNavigate();
   const [trends, setTrends] = useState<Trend[]>([]);
+  /** Apify phase-1 tags; merged into filter chips even when overlapping video captions. */
+  const [scrapedHashtags, setScrapedHashtags] = useState<string[]>([]);
+  const [trendsSource, setTrendsSource] = useState<"live" | "mock" | "partial">("mock");
+  const [platformStatuses, setPlatformStatuses] = useState<PlatformStatus[]>([]);
   const [loadingTrends, setLoadingTrends] = useState(true);
-  const [filter, setFilter] = useState<"all" | "TikTok" | "YouTube Shorts">("all");
+  const [filter, setFilter] = useState<"all" | "TikTok" | "YouTube Shorts" | "Instagram">("all");
+  /** Normalized tag (no #, lower) or null = show all */
+  const [hashtagFilter, setHashtagFilter] = useState<string | null>(null);
 
   const [news, setNews] = useState<NewsItem[]>([]);
   const [loadingNews, setLoadingNews] = useState(true);
-  const [previewTrend, setPreviewTrend] = useState<Trend | null>(null);
 
   const loadTrends = async () => {
     setLoadingTrends(true);
-    const data = await getTrends(profile?.industry ?? null);
-    setTrends(data);
+    setHashtagFilter(null);
+    const { trends: nextTrends, scrapedHashtags: nextScraped, source, platforms } = await getTrends(profile?.industry ?? null);
+    setTrends(nextTrends);
+    setScrapedHashtags(nextScraped);
+    setTrendsSource(source);
+    setPlatformStatuses(platforms);
     setLoadingTrends(false);
   };
 
@@ -45,7 +59,7 @@ const Trends = () => {
       });
       if (error) throw error;
       setNews(data?.articles ?? []);
-    } catch (e: any) {
+    } catch (e) {
       console.error(e);
       toast.error("Couldn't load news");
     } finally {
@@ -58,9 +72,38 @@ const Trends = () => {
       loadTrends();
       loadNews();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.industry]);
 
-  const filtered = filter === "all" ? trends : trends.filter((t) => t.platform === filter);
+  const hashtagOptions = useMemo(() => {
+    const map = new Map<string, { label: string; count: number }>();
+    for (const raw of scrapedHashtags) {
+      const key = normalizeHashtag(raw);
+      if (!key) continue;
+      const label = raw.startsWith("#") ? raw : `#${raw}`;
+      map.set(key, { label, count: 50 });
+    }
+    for (const t of trends) {
+      for (const raw of t.hashtags) {
+        const key = normalizeHashtag(raw);
+        if (!key) continue;
+        const label = raw.startsWith("#") ? raw : `#${raw}`;
+        const cur = map.get(key);
+        if (cur) cur.count += 1;
+        else map.set(key, { label, count: 1 });
+      }
+    }
+    return [...map.entries()]
+      .map(([key, v]) => ({ key, ...v }))
+      .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
+      .slice(0, 24);
+  }, [trends, scrapedHashtags]);
+
+  const byPlatform = filter === "all" ? trends : trends.filter((t) => t.platform === filter);
+  const displayed =
+    hashtagFilter === null
+      ? byPlatform
+      : byPlatform.filter((t) => t.hashtags.some((h) => normalizeHashtag(h) === hashtagFilter));
 
   const useInAd = (trend: Trend) => {
     sessionStorage.setItem("adflow_trend", JSON.stringify(trend));
@@ -71,11 +114,67 @@ const Trends = () => {
   return (
     <AppLayout>
       <div className="p-6 max-w-[1600px] mx-auto space-y-6 animate-fade-in">
-        <div>
-          <h1 className="text-3xl font-display font-bold">Trends</h1>
-          <p className="text-muted-foreground mt-1">
-            What's moving in {profile?.industry ? INDUSTRY_LABELS[profile.industry] : "your industry"} right now.
-          </p>
+        <div className="space-y-3">
+          <div>
+            <h1 className="text-3xl font-display font-bold">Trends</h1>
+            <p className="text-muted-foreground mt-1">
+              What's moving in {profile?.industry ? INDUSTRY_LABELS[profile.industry] : "your industry"} right now.
+            </p>
+          </div>
+
+          {!loadingTrends && trendsSource !== "live" ? (
+            <Alert>
+              <Info className="h-4 w-4" />
+              <AlertTitle>
+                {trendsSource === "mock" ? "Sample hashtags and videos" : "Live data is partial"}
+              </AlertTitle>
+              <AlertDescription>
+                {trendsSource === "mock" ? (
+                  <p className="text-sm">
+                    Live Apify data is loaded only when the <code>social-trends</code> Edge Function has{" "}
+                    <code>APIFY_TOKEN</code> set in backend secrets. Redeploy the function after changes.
+                  </p>
+                ) : (
+                  <p className="text-sm">
+                    Some platforms returned live data; others failed. Per-platform actor statuses:
+                  </p>
+                )}
+                {platformStatuses.length > 0 ? (
+                  <ul className="mt-2 space-y-1.5 text-xs">
+                    {platformStatuses.map((s) => (
+                      <li key={s.platform}>
+                        <span className="font-semibold">{s.platform}</span>
+                        {" — "}
+                        <span className={s.source === "live" ? "text-primary" : "text-muted-foreground"}>
+                          {s.source}
+                        </span>
+                        {" · "}
+                        {s.trendsCount} videos, {s.hashtagsCount} tags
+                        {s.error ? <span className="text-destructive"> · invoke: {s.error}</span> : null}
+                        {s.diagnostics.length > 0 ? (
+                          <ul className="ml-4 mt-1 space-y-0.5 text-muted-foreground">
+                            {s.diagnostics.map((d, i) => (
+                              <li key={i}>
+                                {d.phase}: <code>{d.actor}</code>
+                                {" → "}
+                                {d.error ? (
+                                  <span className="text-destructive">
+                                    {d.status ?? "error"}: {d.error}
+                                  </span>
+                                ) : (
+                                  <span>{d.status ?? "ok"}</span>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </AlertDescription>
+            </Alert>
+          ) : null}
         </div>
 
         <div className="grid grid-cols-1 xl:grid-cols-[1fr_360px] gap-6">
@@ -87,7 +186,7 @@ const Trends = () => {
                 <h2 className="font-display font-semibold text-lg">Social trends</h2>
               </div>
               <div className="flex gap-1 p-1 bg-muted rounded-full">
-                {(["all", "TikTok", "YouTube Shorts"] as const).map((f) => (
+                {(["all", "TikTok", "YouTube Shorts", "Instagram"] as const).map((f) => (
                   <button
                     key={f}
                     onClick={() => setFilter(f)}
@@ -101,32 +200,66 @@ const Trends = () => {
               </div>
             </div>
 
+            {!loadingTrends && hashtagOptions.length > 0 ? (
+              <div className="space-y-2">
+                <h3 className="text-xs uppercase tracking-wide text-muted-foreground font-semibold">
+                  Trending Hashtags
+                </h3>
+                <div className="flex gap-2 overflow-x-auto pb-2 -mx-1 px-1">
+                  <button
+                    onClick={() => setHashtagFilter(null)}
+                    className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition-colors border ${
+                      hashtagFilter === null
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "bg-card text-muted-foreground border-border hover:border-primary/40 hover:text-foreground"
+                    }`}
+                  >
+                    All topics
+                  </button>
+                  {hashtagOptions.map(({ key, label, count }) => (
+                    <button
+                      key={key}
+                      onClick={() => setHashtagFilter((prev) => (prev === key ? null : key))}
+                      className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition-colors border whitespace-nowrap ${
+                        hashtagFilter === key
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "bg-card text-foreground border-border hover:border-primary/40"
+                      }`}
+                      title={`${count} in this feed`}
+                    >
+                      {label}
+                      <span className="ml-1.5 text-[10px] opacity-60">{count}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
             {loadingTrends ? (
               <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                 {Array.from({ length: 6 }).map((_, i) => (
                   <div key={i} className="aspect-[3/4] rounded-2xl shimmer" />
                 ))}
               </div>
+            ) : displayed.length === 0 ? (
+              <Card className="p-8 text-center text-sm text-muted-foreground">
+                {trends.length === 0 && scrapedHashtags.length > 0
+                  ? "Hashtags were loaded from Apify, but no videos were returned. Check Apify actor access, run logs, or try again."
+                  : "No trends match this filter. Try another hashtag or platform."}
+              </Card>
             ) : (
               <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                {filtered.map((t) => (
+                {displayed.map((t) => (
                   <Card
                     key={t.id}
-                    className="group overflow-hidden border-border/50 hover:shadow-elegant transition-all hover:-translate-y-1 cursor-pointer"
-                    onClick={() => setPreviewTrend(t)}
+                    className="group overflow-hidden border-border/50 hover:shadow-elegant transition-all hover:-translate-y-1"
                   >
-                    <div className="relative aspect-[3/4] overflow-hidden">
-                      <img src={t.thumbnail} alt={t.title} className="w-full h-full object-cover transition-transform group-hover:scale-105" />
-                      <div className="absolute inset-0 bg-gradient-to-t from-foreground/80 via-foreground/20 to-transparent" />
-                      <Badge className="absolute top-3 left-3 bg-background/90 text-foreground border-0">
+                    <div className="relative aspect-[3/4] overflow-hidden bg-foreground">
+                      <TrendCardMedia trend={t} />
+                      <Badge className="absolute top-3 left-3 bg-background/90 text-foreground border-0 z-10 pointer-events-none">
                         <Play className="w-3 h-3 mr-1" /> {t.platform}
                       </Badge>
-                      <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                        <div className="w-14 h-14 rounded-full bg-background/30 backdrop-blur-md flex items-center justify-center">
-                          <Play className="w-7 h-7 text-primary-foreground fill-primary-foreground ml-0.5" />
-                        </div>
-                      </div>
-                      <div className="absolute bottom-0 left-0 right-0 p-3 text-primary-foreground">
+                      <div className="absolute bottom-0 left-0 right-0 p-3 text-primary-foreground pointer-events-none z-10">
                         <p className="font-semibold text-sm line-clamp-2">{t.title}</p>
                         <p className="text-xs opacity-90 mt-1">{t.creator}</p>
                       </div>
@@ -138,16 +271,27 @@ const Trends = () => {
                       </div>
                       <div className="flex flex-wrap gap-1">
                         {t.hashtags.slice(0, 2).map((h) => (
-                          <span key={h} className="text-[10px] text-primary bg-accent px-1.5 py-0.5 rounded">{h}</span>
+                          <span key={h} className="text-[10px] text-primary bg-accent px-1.5 py-0.5 rounded">
+                            {h}
+                          </span>
                         ))}
                       </div>
-                      <Button
-                        size="sm"
-                        className="w-full bg-gradient-primary text-primary-foreground border-0 h-8 text-xs"
-                        onClick={(e) => { e.stopPropagation(); useInAd(t); }}
-                      >
-                        <Wand2 className="w-3 h-3" /> Use in Ad
-                      </Button>
+                      <div className="flex gap-1.5">
+                        <Button
+                          size="sm"
+                          className="flex-1 bg-gradient-primary text-primary-foreground border-0 h-8 text-xs"
+                          onClick={() => useInAd(t)}
+                        >
+                          <Wand2 className="w-3 h-3" /> Use in Ad
+                        </Button>
+                        {t.watchUrl ? (
+                          <Button asChild size="sm" variant="outline" className="h-8 px-2">
+                            <a href={t.watchUrl} target="_blank" rel="noopener noreferrer" aria-label="Open original">
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                          </Button>
+                        ) : null}
+                      </div>
                     </div>
                   </Card>
                 ))}
@@ -191,8 +335,12 @@ const Trends = () => {
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex-1 min-w-0">
                         <p className="text-xs text-primary font-medium">{n.source}</p>
-                        <p className="text-sm font-semibold mt-0.5 line-clamp-2 group-hover:text-primary transition-colors">{n.title}</p>
-                        <p className="text-xs text-muted-foreground mt-1">{new Date(n.publishedAt).toLocaleDateString()}</p>
+                        <p className="text-sm font-semibold mt-0.5 line-clamp-2 group-hover:text-primary transition-colors">
+                          {n.title}
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          {new Date(n.publishedAt).toLocaleDateString()}
+                        </p>
                       </div>
                       <ExternalLink className="w-3 h-3 text-muted-foreground shrink-0 mt-1" />
                     </div>
@@ -203,12 +351,6 @@ const Trends = () => {
           </div>
         </div>
       </div>
-
-      <TrendPreviewDialog
-        trend={previewTrend}
-        onOpenChange={(open) => !open && setPreviewTrend(null)}
-        onUseInAd={(t) => { setPreviewTrend(null); useInAd(t); }}
-      />
     </AppLayout>
   );
 };
