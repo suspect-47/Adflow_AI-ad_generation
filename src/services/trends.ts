@@ -1,3 +1,5 @@
+import { supabase } from "@/integrations/supabase/client";
+
 export const INDUSTRY_LABELS: Record<string, string> = {
   technology: "Technology",
   consumer_products: "Consumer Products",
@@ -13,7 +15,7 @@ export const INDUSTRY_LABELS: Record<string, string> = {
 
 export interface Trend {
   id: string;
-  platform: "TikTok" | "YouTube Shorts";
+  platform: "TikTok" | "YouTube Shorts" | "Instagram";
   title: string;
   thumbnail: string;
   views: string;
@@ -21,16 +23,11 @@ export interface Trend {
   hashtags: string[];
   creator: string;
   industry: string;
+  /** Page URL from Apify (TikTok webVideoUrl, YouTube watch URL, Instagram reel URL). */
+  watchUrl?: string;
+  /** Embed URL for inline player (from Apify-derived ids / shortCodes). */
+  embedUrl?: string;
 }
-
-const gradients = [
-  "from-pink-500 via-rose-400 to-orange-400",
-  "from-violet-500 via-purple-400 to-fuchsia-400",
-  "from-cyan-500 via-blue-400 to-indigo-500",
-  "from-emerald-500 via-teal-400 to-cyan-400",
-  "from-amber-500 via-orange-400 to-red-400",
-  "from-indigo-500 via-blue-400 to-purple-500",
-];
 
 const makeThumb = (i: number) => `https://images.unsplash.com/photo-${[
   "1611162617213-7d7a39e9b1d7",
@@ -51,7 +48,7 @@ const TRENDS_BY_INDUSTRY: Record<string, Omit<Trend, "industry">[]> = {
   consumer_products: [
     { id: "1", platform: "TikTok", title: "Air-fryer 3-ingredient snacks", thumbnail: makeThumb(0), views: "12.4M", engagement: "8.2%", hashtags: ["#AirFryer", "#SnackHack", "#FoodTok"], creator: "@chefmaya" },
     { id: "2", platform: "YouTube Shorts", title: "Pantry staples that lasted 2 years", thumbnail: makeThumb(3), views: "4.1M", engagement: "6.8%", hashtags: ["#Pantry", "#HomeCook"], creator: "@kitchenlab" },
-    { id: "3", platform: "TikTok", title: "Sustainable packaging unboxing", thumbnail: makeThumb(2), views: "2.9M", engagement: "11.1%", hashtags: ["#Sustainable", "#Unboxing"], creator: "@ecoreviewer" },
+    { id: "3", platform: "Instagram", title: "Sustainable packaging unboxing", thumbnail: makeThumb(2), views: "2.9M", engagement: "11.1%", hashtags: ["#Sustainable", "#Unboxing"], creator: "@ecoreviewer" },
     { id: "4", platform: "TikTok", title: "Coffee shop drinks at home", thumbnail: makeThumb(5), views: "8.7M", engagement: "9.4%", hashtags: ["#CoffeeTok", "#Recipe"], creator: "@brewathome" },
     { id: "5", platform: "YouTube Shorts", title: "Plant-based swaps you can taste-test", thumbnail: makeThumb(7), views: "3.5M", engagement: "7.2%", hashtags: ["#PlantBased", "#FoodReview"], creator: "@greenbites" },
     { id: "6", platform: "TikTok", title: "Grocery haul for $50", thumbnail: makeThumb(11), views: "5.6M", engagement: "10.3%", hashtags: ["#Budget", "#Grocery"], creator: "@savvyshopper" },
@@ -59,7 +56,7 @@ const TRENDS_BY_INDUSTRY: Record<string, Omit<Trend, "industry">[]> = {
   technology: [
     { id: "1", platform: "TikTok", title: "AI tools that 10x your workflow", thumbnail: makeThumb(1), views: "15.2M", engagement: "9.1%", hashtags: ["#AI", "#Productivity"], creator: "@techleads" },
     { id: "2", platform: "YouTube Shorts", title: "Build a SaaS in 60 seconds", thumbnail: makeThumb(4), views: "6.8M", engagement: "7.5%", hashtags: ["#SaaS", "#Startup"], creator: "@buildinpublic" },
-    { id: "3", platform: "TikTok", title: "Day in the life of a remote engineer", thumbnail: makeThumb(8), views: "3.2M", engagement: "8.9%", hashtags: ["#DevLife", "#Remote"], creator: "@codercam" },
+    { id: "3", platform: "Instagram", title: "Day in the life of a remote engineer", thumbnail: makeThumb(8), views: "3.2M", engagement: "8.9%", hashtags: ["#DevLife", "#Remote"], creator: "@codercam" },
     { id: "4", platform: "TikTok", title: "Hidden Mac shortcuts", thumbnail: makeThumb(9), views: "11.4M", engagement: "12.1%", hashtags: ["#Mac", "#Tips"], creator: "@applepro" },
   ],
   b2b_saas: [
@@ -76,44 +73,134 @@ const TRENDS_BY_INDUSTRY: Record<string, Omit<Trend, "industry">[]> = {
 const FALLBACK: Omit<Trend, "industry">[] = [
   { id: "f1", platform: "TikTok", title: "Brand storytelling that converts", thumbnail: makeThumb(0), views: "5.4M", engagement: "8.0%", hashtags: ["#Marketing"], creator: "@brandlab" },
   { id: "f2", platform: "YouTube Shorts", title: "Hooks that stop the scroll", thumbnail: makeThumb(4), views: "3.2M", engagement: "7.1%", hashtags: ["#Content"], creator: "@hooksdaily" },
-  { id: "f3", platform: "TikTok", title: "UGC that doesn't feel like ads", thumbnail: makeThumb(8), views: "6.8M", engagement: "10.2%", hashtags: ["#UGC"], creator: "@adlab" },
+  { id: "f3", platform: "Instagram", title: "UGC that doesn't feel like ads", thumbnail: makeThumb(8), views: "6.8M", engagement: "10.2%", hashtags: ["#UGC"], creator: "@adlab" },
 ];
 
-import { supabase } from "@/integrations/supabase/client";
-
-export const getTrends = async (industry: string | null): Promise<Trend[]> => {
-  // Try real scraped data from Supabase first
-  if (industry) {
-    const { data, error } = await supabase
-      .from("trends")
-      .select("id, platform, industry, title, thumbnail_url, views, engagement_rate, hashtags, creator")
-      .eq("industry", industry as any)
-      .order("engagement_rate", { ascending: false })
-      .limit(24);
-
-    if (!error && data && data.length > 0) {
-      return data.map((t): Trend => ({
-        id: t.id,
-        platform: (t.platform === "TikTok" || t.platform === "YouTube Shorts") ? t.platform : "TikTok",
-        title: t.title,
-        thumbnail: t.thumbnail_url || makeThumb(0),
-        views: formatCount(Number(t.views ?? 0)),
-        engagement: `${Number(t.engagement_rate ?? 0).toFixed(1)}%`,
-        hashtags: t.hashtags ?? [],
-        creator: t.creator ?? "unknown",
-        industry: t.industry,
-      }));
-    }
-  }
-
-  // Fallback: mock data while scraper hasn't populated this industry yet
-  await new Promise((r) => setTimeout(r, 250));
+function mockTrends(industry: string | null): Trend[] {
+  const key = industry || "other";
   const list = (industry && TRENDS_BY_INDUSTRY[industry]) || FALLBACK;
-  return list.map((t) => ({ ...t, industry: industry || "other" }));
+  return list.map((t) => ({ ...t, industry: key }));
+}
+
+export type PlatformKey = "tiktok" | "youtube" | "instagram";
+
+export type PlatformDiagnostic = {
+  phase: "discovery" | "videos";
+  actor: string;
+  status?: string;
+  error?: string;
 };
 
-function formatCount(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
-  return String(n);
+export type PlatformStatus = {
+  platform: PlatformKey;
+  source: "live" | "mock";
+  trendsCount: number;
+  hashtagsCount: number;
+  /** Invocation-level error (network, function crash, missing token). */
+  error?: string;
+  /** Per-actor diagnostics returned by the Edge Function. */
+  diagnostics: PlatformDiagnostic[];
+};
+
+export type GetTrendsResult = {
+  trends: Trend[];
+  scrapedHashtags: string[];
+  /** `live` = at least one platform returned live data; `mock` = all 3 failed/empty. */
+  source: "live" | "mock" | "partial";
+  /** Per-platform outcome for surfacing in the UI. */
+  platforms: PlatformStatus[];
+};
+
+type EdgeResponse = {
+  platform?: PlatformKey;
+  trends?: Trend[];
+  scrapedHashtags?: string[];
+  source?: "live" | "mock";
+  diagnostics?: PlatformDiagnostic[];
+  error?: string;
+};
+
+async function fetchPlatform(platform: PlatformKey, industry: string): Promise<PlatformStatus & { trends: Trend[]; scrapedHashtags: string[] }> {
+  try {
+    const { data, error } = await supabase.functions.invoke("social-trends", {
+      body: { industry, platform },
+    });
+    if (error) throw error;
+    const payload = (data ?? {}) as EdgeResponse;
+    const trends = Array.isArray(payload.trends) ? payload.trends : [];
+    const scrapedHashtags = Array.isArray(payload.scrapedHashtags) ? payload.scrapedHashtags : [];
+    const source: "live" | "mock" =
+      payload.source === "live" || trends.length > 0 || scrapedHashtags.length > 0 ? "live" : "mock";
+    return {
+      platform,
+      source,
+      trendsCount: trends.length,
+      hashtagsCount: scrapedHashtags.length,
+      diagnostics: payload.diagnostics ?? [],
+      ...(payload.error ? { error: payload.error } : {}),
+      trends,
+      scrapedHashtags,
+    };
+  } catch (e) {
+    console.error(`social-trends invoke failed (${platform})`, e);
+    return {
+      platform,
+      source: "mock",
+      trendsCount: 0,
+      hashtagsCount: 0,
+      diagnostics: [],
+      error: e instanceof Error ? e.message : String(e),
+      trends: [],
+      scrapedHashtags: [],
+    };
+  }
 }
+
+/** Dedupe hashtags across platforms by normalized key. */
+function mergeHashtags(lists: string[][]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const list of lists) {
+    for (const raw of list) {
+      const k = raw.replace(/^#+/u, "").trim().toLowerCase();
+      if (!k || seen.has(k)) continue;
+      seen.add(k);
+      out.push(raw.startsWith("#") ? raw : `#${raw}`);
+    }
+  }
+  return out;
+}
+
+/** Interleave so the grid shows a mix of platforms instead of all of one. */
+function interleave<T>(a: T[], b: T[], c: T[]): T[] {
+  const out: T[] = [];
+  const n = Math.max(a.length, b.length, c.length);
+  for (let i = 0; i < n; i++) {
+    if (i < a.length) out.push(a[i]);
+    if (i < b.length) out.push(b[i]);
+    if (i < c.length) out.push(c[i]);
+  }
+  return out;
+}
+
+/** Fan out to 3 per-platform Edge calls in parallel; merge and track per-platform status. */
+export const getTrends = async (industry: string | null): Promise<GetTrendsResult> => {
+  const key = industry ?? "other";
+  const [tt, yt, ig] = await Promise.all([
+    fetchPlatform("tiktok", key),
+    fetchPlatform("youtube", key),
+    fetchPlatform("instagram", key),
+  ]);
+
+  const trends = interleave(tt.trends, yt.trends, ig.trends);
+  const scrapedHashtags = mergeHashtags([tt.scrapedHashtags, yt.scrapedHashtags, ig.scrapedHashtags]);
+  const statuses: PlatformStatus[] = [tt, yt, ig].map(({ trends: _t, scrapedHashtags: _h, ...s }) => s);
+
+  const liveCount = statuses.filter((s) => s.source === "live").length;
+  if (liveCount === 0) {
+    return { trends: mockTrends(industry), scrapedHashtags: [], source: "mock", platforms: statuses };
+  }
+
+  const source: "live" | "partial" = liveCount === 3 ? "live" : "partial";
+  return { trends, scrapedHashtags, source, platforms: statuses };
+};
