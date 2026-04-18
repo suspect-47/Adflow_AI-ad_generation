@@ -5,6 +5,8 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ProtectedRoute } from "@/hooks/useProfile";
+import { RemixCartProvider } from "@/contexts/RemixCartContext";
+import { RemixCartBar } from "@/components/RemixCartBar";
 import Auth from "./pages/Auth";
 import Onboarding from "./pages/Onboarding";
 import Trends from "./pages/Trends";
@@ -13,6 +15,7 @@ import MyAds from "./pages/MyAds";
 import NotFound from "./pages/NotFound";
 import Feed from "./pages/Feed";
 import Community from "./pages/Community";
+import Discover from "./pages/Discover";
 
 const queryClient = new QueryClient();
 
@@ -23,17 +26,21 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <AuthProvider>
-          <Routes>
-            <Route path="/" element={<Navigate to="/feed" replace />} />
-            <Route path="/feed" element={<Feed />} />
-            <Route path="/auth" element={<Auth />} />
-            <Route path="/onboarding" element={<Onboarding />} />
-            <Route path="/trends" element={<ProtectedRoute><Trends /></ProtectedRoute>} />
-            <Route path="/ads" element={<ProtectedRoute><GenerateAd /></ProtectedRoute>} />
-            <Route path="/my-ads" element={<ProtectedRoute><MyAds /></ProtectedRoute>} />
-            <Route path="/community" element={<ProtectedRoute><Community /></ProtectedRoute>} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
+          <RemixCartProvider>
+            <Routes>
+              <Route path="/" element={<Navigate to="/feed" replace />} />
+              <Route path="/feed" element={<Feed />} />
+              <Route path="/auth" element={<Auth />} />
+              <Route path="/onboarding" element={<Onboarding />} />
+              <Route path="/trends" element={<ProtectedRoute><Trends /></ProtectedRoute>} />
+              <Route path="/discover" element={<ProtectedRoute><Discover /></ProtectedRoute>} />
+              <Route path="/ads" element={<ProtectedRoute><GenerateAd /></ProtectedRoute>} />
+              <Route path="/my-ads" element={<ProtectedRoute><MyAds /></ProtectedRoute>} />
+              <Route path="/community" element={<ProtectedRoute><Community /></ProtectedRoute>} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+            <RemixCartBar />
+          </RemixCartProvider>
         </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>

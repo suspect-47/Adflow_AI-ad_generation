@@ -1,4 +1,4 @@
-import { Sparkles, TrendingUp, Wand2, LogOut, Settings, Play, LayoutGrid } from "lucide-react";
+import { Sparkles, TrendingUp, Wand2, LogOut, Settings, Play, LayoutGrid, Compass, Users } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import {
   Sidebar,
@@ -19,9 +19,11 @@ import { useAuth } from "@/contexts/AuthContext";
 import { INDUSTRY_LABELS } from "@/services/trends";
 
 const items = [
+  { title: "Discover", url: "/discover", icon: Compass },
   { title: "Trends", url: "/trends", icon: TrendingUp },
   { title: "Generate Ad", url: "/ads", icon: Wand2 },
   { title: "My Ads", url: "/my-ads", icon: LayoutGrid },
+  { title: "Community", url: "/community", icon: Users },
   { title: "Public Feed", url: "/feed", icon: Play },
 ];
 

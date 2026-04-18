@@ -7,9 +7,11 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Heart, MessageCircle, Repeat2, Share2, Sparkles, Loader2, BadgeCheck, Wand2, ImageOff } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
+import { useRemixCart } from "@/contexts/RemixCartContext";
 
 interface Post {
   id: string;
@@ -27,11 +29,32 @@ interface Post {
 
 const Community = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const { has, toggle } = useRemixCart();
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
   const [liked, setLiked] = useState<Record<string, boolean>>({});
   const [reposted, setReposted] = useState<Record<string, boolean>>({});
   const [tab, setTab] = useState<"for-you" | "following">("for-you");
+
+  const remixPost = (post: Post) => {
+    sessionStorage.setItem(
+      "adflow_remix_ad",
+      JSON.stringify({
+        id: post.id,
+        headline: post.headline,
+        body: post.body,
+        cta: post.cta,
+        image_url: post.image_url,
+      })
+    );
+    if (user) {
+      toast.success(`Remixing "${post.headline ?? "this ad"}"...`);
+      navigate("/ads");
+    } else {
+      navigate("/auth");
+    }
+  };
 
   useEffect(() => {
     (async () => {
@@ -196,6 +219,22 @@ const Community = () => {
                       <span className="text-muted-foreground truncate">@{post.author_handle}</span>
                       <span className="text-muted-foreground">·</span>
                       <span className="text-muted-foreground">{timeAgo(post.created_at)}</span>
+                      <div className="ml-auto" onClick={(e) => e.stopPropagation()}>
+                        <Checkbox
+                          checked={has(`ad-${post.id}`)}
+                          onCheckedChange={() =>
+                            toggle({
+                              kind: "ad",
+                              id: `ad-${post.id}`,
+                              title: post.headline ?? "Ad",
+                              thumbnail: post.image_url,
+                              body: post.body,
+                              cta: post.cta,
+                            })
+                          }
+                          aria-label="Select for batch remix"
+                        />
+                      </div>
                     </div>
 
                     {/* Content */}
@@ -251,6 +290,12 @@ const Community = () => {
                         hoverColor="hover:text-primary hover:bg-primary/10"
                         onClick={(e) => { e.stopPropagation(); share(post); }}
                       />
+                      <button
+                        onClick={(e) => { e.stopPropagation(); remixPost(post); }}
+                        className="ml-auto inline-flex items-center gap-1 px-3 h-8 rounded-full bg-gradient-primary text-primary-foreground text-xs font-semibold shadow-glow hover:opacity-90 transition-opacity"
+                      >
+                        <Wand2 className="w-3.5 h-3.5" /> Remix
+                      </button>
                     </div>
                   </div>
                 </div>

@@ -197,10 +197,30 @@ const Feed = () => {
         platform: item.trendRaw.platform,
         thumbnail: item.trendRaw.thumbnail_url,
         views: item.trendRaw.views ?? 0,
+        hashtags: item.trendRaw.hashtags ?? [],
       }));
     }
     if (user) {
       toast.success(`Remixing "${item.headline ?? "trend"}"...`);
+      navigate("/ads");
+    } else {
+      navigate("/auth");
+    }
+  };
+
+  const remixAd = (item: FeedItem) => {
+    sessionStorage.setItem(
+      "adflow_remix_ad",
+      JSON.stringify({
+        id: item.id,
+        headline: item.headline,
+        body: item.body,
+        cta: item.cta,
+        image_url: item.image_url,
+      })
+    );
+    if (user) {
+      toast.success(`Remixing "${item.headline ?? "this ad"}"...`);
       navigate("/ads");
     } else {
       navigate("/auth");
@@ -443,13 +463,23 @@ const Feed = () => {
                       })()}
                     </>
                   ) : (
-                    <Button
-                      size="lg"
-                      onClick={() => navigate(user ? "/ads" : "/auth")}
-                      className="mt-3 bg-primary-foreground text-foreground hover:bg-primary-foreground/90"
-                    >
-                      <Wand2 className="w-4 h-4 mr-1.5" /> {item.cta}
-                    </Button>
+                    <>
+                      <Button
+                        size="lg"
+                        onClick={() => remixAd(item)}
+                        className="mt-3 bg-gradient-primary text-primary-foreground border-0 shadow-glow"
+                      >
+                        <Wand2 className="w-4 h-4 mr-1.5" /> Remix this ad
+                      </Button>
+                      <Button
+                        size="lg"
+                        variant="secondary"
+                        onClick={() => navigate(user ? "/ads" : "/auth")}
+                        className="mt-3 bg-primary-foreground/90 text-foreground hover:bg-primary-foreground"
+                      >
+                        {item.cta}
+                      </Button>
+                    </>
                   )}
                 </div>
               )}
@@ -496,18 +526,16 @@ const Feed = () => {
                 <span className="text-xs font-semibold drop-shadow">Share</span>
               </button>
 
-              {item.kind === "trend" && (
-                <button
-                  onClick={() => useTrend(item)}
-                  className="flex flex-col items-center gap-1 transition-transform active:scale-90"
-                  aria-label="Use trend"
-                >
-                  <div className="w-12 h-12 rounded-full bg-gradient-primary backdrop-blur-md flex items-center justify-center shadow-glow">
-                    <Wand2 className="w-5 h-5" />
-                  </div>
-                  <span className="text-xs font-semibold drop-shadow">Remix</span>
-                </button>
-              )}
+              <button
+                onClick={() => (item.kind === "trend" ? useTrend(item) : remixAd(item))}
+                className="flex flex-col items-center gap-1 transition-transform active:scale-90"
+                aria-label="Remix"
+              >
+                <div className="w-12 h-12 rounded-full bg-gradient-primary backdrop-blur-md flex items-center justify-center shadow-glow">
+                  <Wand2 className="w-5 h-5" />
+                </div>
+                <span className="text-xs font-semibold drop-shadow">Remix</span>
+              </button>
             </div>
 
             <div className="absolute top-16 right-4 px-2 py-1 rounded-full bg-foreground/40 backdrop-blur-md text-primary-foreground text-xs font-medium">
