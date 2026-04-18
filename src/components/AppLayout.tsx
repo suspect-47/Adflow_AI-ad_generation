@@ -3,10 +3,11 @@ import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Bell, Search, Sparkles, TrendingUp, Wand2, LayoutGrid, Play, Users } from "lucide-react";
+import { Bell, Search, Sparkles, TrendingUp, Wand2, LayoutGrid, Play, Users, Compass } from "lucide-react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 
 const titles: Record<string, string> = {
+  "/discover": "Discover",
   "/trends": "Trends",
   "/ads": "Generate Ad",
   "/my-ads": "My Ads",
@@ -15,6 +16,7 @@ const titles: Record<string, string> = {
 };
 
 const topNav = [
+  { to: "/discover", label: "Discover", icon: Compass },
   { to: "/trends", label: "Trends", icon: TrendingUp },
   { to: "/ads", label: "Generate", icon: Wand2 },
   { to: "/my-ads", label: "My Ads", icon: LayoutGrid },
