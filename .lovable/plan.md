@@ -2,41 +2,48 @@
 
 ## Two changes
 
-### 1. Fix the title bar
-The browser tab title is currently the default Lovable placeholder (likely just a color/no text). I'll update `index.html` `<title>` to **"AdFlow — AI ad generation from real trends"** and update the meta description to match. Also verify the favicon points to something branded (or note it stays as placeholder).
+### 1. Remove the top nav links (keep the header bar itself)
+The header in `src/components/AppLayout.tsx` currently duplicates the sidebar navigation in a `<nav className="hidden lg:flex...">` block. I'll remove just that nav block. The header keeps:
+- Sidebar trigger
+- Breadcrumb (AdFlow / Group / Page)
+- Search input
+- Notifications bell
+- "Generate Ad" CTA
 
-### 2. New "Analytics" tab — performance of generated ads
-A new page under the **Create** group showing mock performance data for ads the user has generated. This fits naturally beside My Ads.
+The sidebar (`AppSidebar.tsx`) remains the single source of nav.
 
-**Where it goes**
-- New route `/analytics` registered in `src/App.tsx` (protected).
-- New entry in `src/config/nav.ts` under `group: "create"`, after My Ads, icon `BarChart3`.
+### 2. Re-theme purple → orange
+All theme colors are HSL tokens in `src/index.css`. Tailwind reads them from `tailwind.config.ts` (no change needed there). I'll swap the purple hues (~250–270°) for orange hues (~22–35°) across both `:root` and `.dark`, keeping the same saturation/lightness structure so contrast stays correct.
 
-**Page layout (`src/pages/Analytics.tsx`)**
-- Page header: "Analytics" + subtitle "Track how your AdFlow campaigns are performing across platforms."
-- **KPI row** (4 cards): Total Views, Total Engagement, Avg CTR, Spend Saved. Each shows a sparkline + delta vs previous period.
-- **Time-range tabs**: 7d / 30d / 90d (changes the mock data window).
-- **Main chart**: Line chart (recharts via `components/ui/chart.tsx`) showing Views + Engagement over time, dual axis.
-- **Platform breakdown**: Horizontal bar chart — TikTok / Instagram / YouTube split.
-- **Top performing ads table**: pulls real ad titles from `generated_ads` table (so the mock data feels tied to the user's actual content) and attaches mock metrics: views, likes, shares, CTR, status badge. Falls back to fully mock rows if the user has no ads yet.
-- **Funnel card**: Impressions → Views → Clicks → Conversions, shadcn-styled bars.
+**Token mapping (light mode)**
+| Token | Old (purple) | New (orange) |
+|---|---|---|
+| `--primary` | `252 75% 60%` | `24 95% 55%` |
+| `--primary-glow` | `270 90% 72%` | `35 100% 65%` |
+| `--ring` | `252 75% 60%` | `24 95% 55%` |
+| `--accent` | `250 60% 96%` | `28 100% 95%` |
+| `--accent-foreground` | `252 75% 50%` | `22 90% 45%` |
+| `--background` | `250 30% 98%` | `30 40% 98%` |
+| `--foreground` | `250 25% 12%` | `25 25% 12%` |
+| `--muted` / `--secondary` / `--border` / `--input` | `250 …` | `28 …` (same S/L) |
+| Sidebar tokens | purple variants | matching orange variants |
+| `--gradient-primary` | purple→violet | `hsl(24 95% 55%) → hsl(35 100% 65%)` |
+| `--gradient-canvas` | purple/pink | `hsl(20 95% 60%) → hsl(30 100% 60%) → hsl(45 100% 65%)` |
+| Shadow tints | purple tint | orange tint (same alpha) |
 
-**Mock data approach**
-- A small helper `src/lib/mockAnalytics.ts` that deterministically generates data from each ad's id (so numbers stay stable per ad across reloads — uses a tiny seeded hash). New helper, no backend changes.
-- Time-series generated with a sine + noise pattern for realistic-looking curves.
+Dark mode tokens get the same hue shift with their existing lightness values.
+
+No component files need editing — every `bg-gradient-primary`, `text-primary`, `shadow-glow`, etc. will pick up the new colors automatically.
 
 ### Files
 
 | File | Change |
 |---|---|
-| `index.html` | Set `<title>` to "AdFlow — AI ad generation from real trends" + meta description |
-| `src/config/nav.ts` | Add Analytics item in Create group |
-| `src/App.tsx` | Register `/analytics` protected route |
-| `src/pages/Analytics.tsx` | NEW — KPI cards, charts, top-ads table |
-| `src/lib/mockAnalytics.ts` | NEW — deterministic mock metric generator |
+| `src/components/AppLayout.tsx` | Remove the `<nav className="hidden lg:flex …">` group block in the header |
+| `src/index.css` | Replace purple HSL hues with orange across `:root`, `.dark`, gradients, and shadow tints |
 
 ### Out of scope (ask if you want)
-- Real analytics (would need a tracking pixel + events table + per-ad public share URLs).
-- Export to CSV/PDF.
-- Per-platform connect (TikTok/Meta API auth).
+- Also re-theme the mobile bottom nav active color (it already uses `text-primary`, so it auto-updates — no change needed).
+- Switch the AdFlow wordmark from gradient to solid orange.
+- Add a light/dark theme toggle in the header.
 
