@@ -379,15 +379,37 @@ const Feed = () => {
                 </p>
               )}
               {item.cta && (
-                <div className="pointer-events-auto" onClick={(e) => e.stopPropagation()}>
+                <div className="pointer-events-auto flex flex-wrap items-center gap-2" onClick={(e) => e.stopPropagation()}>
                   {item.kind === "trend" ? (
-                    <Button
-                      size="lg"
-                      onClick={() => useTrend(item)}
-                      className="mt-3 bg-gradient-primary text-primary-foreground border-0 shadow-glow"
-                    >
-                      <Wand2 className="w-4 h-4 mr-1.5" /> {item.cta}
-                    </Button>
+                    <>
+                      <Button
+                        size="lg"
+                        onClick={() => useTrend(item)}
+                        className="mt-3 bg-gradient-primary text-primary-foreground border-0 shadow-glow"
+                      >
+                        <Wand2 className="w-4 h-4 mr-1.5" /> {item.cta}
+                      </Button>
+                      {(() => {
+                        const tiktokUrl =
+                          item.trendRaw?.raw_payload?.webVideoUrl ||
+                          item.trendRaw?.raw_payload?.url ||
+                          (item.trendRaw?.raw_payload?.id && item.creator
+                            ? `https://www.tiktok.com/@${item.creator}/video/${item.trendRaw.raw_payload.id}`
+                            : null);
+                        return tiktokUrl ? (
+                          <Button
+                            asChild
+                            size="lg"
+                            variant="secondary"
+                            className="mt-3 bg-primary-foreground/90 text-foreground hover:bg-primary-foreground"
+                          >
+                            <a href={tiktokUrl} target="_blank" rel="noopener noreferrer">
+                              <ExternalLink className="w-4 h-4 mr-1.5" /> Watch on {item.platform}
+                            </a>
+                          </Button>
+                        ) : null;
+                      })()}
+                    </>
                   ) : (
                     <Button
                       size="lg"
