@@ -3,6 +3,7 @@ import { AppLayout } from "@/components/AppLayout";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useProfile } from "@/hooks/useProfile";
 import { getTrends, Trend, INDUSTRY_LABELS, PlatformStatus } from "@/services/trends";
 import { supabase } from "@/integrations/supabase/client";
@@ -11,6 +12,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Info, Play, RefreshCw, ExternalLink, Newspaper, TrendingUp, Wand2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { useRemixCart } from "@/contexts/RemixCartContext";
 
 interface NewsItem {
   title: string;
@@ -27,6 +29,7 @@ function normalizeHashtag(h: string): string {
 const Trends = () => {
   const { profile } = useProfile();
   const navigate = useNavigate();
+  const { has, toggle } = useRemixCart();
   const [trends, setTrends] = useState<Trend[]>([]);
   /** Apify phase-1 tags; merged into filter chips even when overlapping video captions. */
   const [scrapedHashtags, setScrapedHashtags] = useState<string[]>([]);
@@ -249,16 +252,37 @@ const Trends = () => {
               </Card>
             ) : (
               <div className="grid grid-cols-3 gap-4">
-                {displayed.map((t) => (
+                {displayed.map((t) => {
+                  const cartId = `trend-live-${t.id}`;
+                  const selected = has(cartId);
+                  return (
                   <Card
                     key={t.id}
-                    className="group overflow-hidden border-border/50 hover:shadow-elegant transition-all hover:-translate-y-1"
+                    className={`group overflow-hidden border-border/50 hover:shadow-elegant transition-all hover:-translate-y-1 ${selected ? "ring-2 ring-primary" : ""}`}
                   >
                     <div className="relative aspect-[9/16] overflow-hidden bg-foreground">
                       <TrendCardMedia trend={t} />
                       <Badge className="absolute top-3 left-3 bg-background/90 text-foreground border-0 z-10 pointer-events-none">
                         <Play className="w-3 h-3 mr-1" /> {t.platform}
                       </Badge>
+                      <div className="absolute top-3 right-3 z-10 bg-background/90 rounded-md p-1">
+                        <Checkbox
+                          checked={selected}
+                          onCheckedChange={() =>
+                            toggle({
+                              kind: "trend",
+                              id: cartId,
+                              title: t.title,
+                              thumbnail: t.thumbnail,
+                              platform: t.platform,
+                              hashtags: t.hashtags,
+                              creator: t.creator,
+                              views: t.views,
+                            })
+                          }
+                          aria-label="Select for batch remix"
+                        />
+                      </div>
                       <div className="absolute bottom-0 left-0 right-0 p-3 text-primary-foreground pointer-events-none z-10">
                         <p className="font-semibold text-sm line-clamp-2">{t.title}</p>
                         <p className="text-xs opacity-90 mt-1">{t.creator}</p>
@@ -282,7 +306,7 @@ const Trends = () => {
                           className="flex-1 bg-gradient-primary text-primary-foreground border-0 h-8 text-xs"
                           onClick={() => useInAd(t)}
                         >
-                          <Wand2 className="w-3 h-3" /> Use in Ad
+                          <Wand2 className="w-3 h-3" /> Remix
                         </Button>
                         {t.watchUrl ? (
                           <Button asChild size="sm" variant="outline" className="h-8 px-2">
@@ -294,7 +318,8 @@ const Trends = () => {
                       </div>
                     </div>
                   </Card>
-                ))}
+                );
+                })}
               </div>
             )}
           </div>
