@@ -249,9 +249,31 @@ const Feed = () => {
           </div>
           <span className="text-primary-foreground font-display font-bold text-base">AdFlow</span>
         </Link>
-        <Button asChild size="sm" variant="secondary" className="pointer-events-auto">
-          <Link to="/auth"><LogIn className="w-3.5 h-3.5 mr-1" /> Sign in</Link>
-        </Button>
+        <div className="flex items-center gap-2 pointer-events-auto">
+          <button
+            onClick={() => {
+              setMuted((m) => {
+                const next = !m;
+                const item = items[activeIdx];
+                const vid = item ? videoRefs.current[item.id] : null;
+                if (vid) {
+                  vid.muted = next;
+                  if (!next) vid.play().catch(() => {});
+                }
+                if (!next) toast.success("Sound on 🔊");
+                return next;
+              });
+            }}
+            className="w-9 h-9 rounded-full bg-foreground/40 hover:bg-foreground/60 backdrop-blur-md flex items-center justify-center text-primary-foreground transition-colors"
+            aria-label={muted ? "Unmute" : "Mute"}
+            title={muted ? "Tap to unmute" : "Mute"}
+          >
+            {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+          </button>
+          <Button asChild size="sm" variant="secondary">
+            <Link to="/auth"><LogIn className="w-3.5 h-3.5 mr-1" /> Sign in</Link>
+          </Button>
+        </div>
       </header>
 
       {/* Progress dots */}
