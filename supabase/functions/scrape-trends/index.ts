@@ -169,14 +169,15 @@ Deno.serve(async (req) => {
         } catch (e) { console.error("TikTok scrape error", industry, e); }
       }
 
-      // YouTube Shorts
+      // YouTube Shorts (via streamers/youtube-scraper with maxResultsShorts)
       if (platforms.includes("youtube")) {
         try {
-          // streamers/youtube-shorts-scraper expects search keywords
           const yt = await runActor(ACTORS.youtube_shorts, {
             searchQueries: seeds.map((s) => `#${s}`),
-            maxResults: 10,
-            maxResultsPerQuery: 5,
+            maxResults: 0,           // skip regular videos
+            maxResultsShorts: 5,     // 5 shorts per search query
+            maxResultStreams: 0,
+            sortingOrder: "views",
           }, APIFY_TOKEN);
           let ytCount = 0;
           yt.forEach((item) => {
