@@ -11,8 +11,8 @@ const corsHeaders = {
 // Apify actor IDs
 const ACTORS = {
   tiktok: "clockworks/tiktok-scraper",
-  // streamers/youtube-shorts-scraper is purpose-built for Shorts and accepts hashtag/keyword search
-  youtube_shorts: "streamers/youtube-shorts-scraper",
+  // streamers/youtube-scraper supports searchQueries + maxResultsShorts and is well-maintained
+  youtube_shorts: "streamers/youtube-scraper",
 };
 
 // Hashtag/keyword seeds per industry — tune these for relevance
