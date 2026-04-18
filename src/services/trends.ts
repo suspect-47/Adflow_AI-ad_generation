@@ -100,6 +100,12 @@ export type PlatformStatus = {
   error?: string;
   /** Per-actor diagnostics returned by the Edge Function. */
   diagnostics: PlatformDiagnostic[];
+  /** True if served from server-side cache (skipped Apify). */
+  cached?: boolean;
+  /** Approx age of cached response in seconds. */
+  cachedAgeSec?: number;
+  /** ISO expiry timestamp for the cached entry. */
+  expiresAt?: string;
 };
 
 export type GetTrendsResult = {
@@ -109,6 +115,8 @@ export type GetTrendsResult = {
   source: "live" | "mock" | "partial";
   /** Per-platform outcome for surfacing in the UI. */
   platforms: PlatformStatus[];
+  /** True if every live platform was served from cache. */
+  allCached: boolean;
 };
 
 type EdgeResponse = {
@@ -118,12 +126,19 @@ type EdgeResponse = {
   source?: "live" | "mock";
   diagnostics?: PlatformDiagnostic[];
   error?: string;
+  cached?: boolean;
+  cachedAgeSec?: number;
+  expiresAt?: string;
 };
 
-async function fetchPlatform(platform: PlatformKey, industry: string): Promise<PlatformStatus & { trends: Trend[]; scrapedHashtags: string[] }> {
+async function fetchPlatform(
+  platform: PlatformKey,
+  industry: string,
+  force: boolean,
+): Promise<PlatformStatus & { trends: Trend[]; scrapedHashtags: string[] }> {
   try {
     const { data, error } = await supabase.functions.invoke("social-trends", {
-      body: { industry, platform },
+      body: { industry, platform, force },
     });
     if (error) throw error;
     const payload = (data ?? {}) as EdgeResponse;
@@ -138,6 +153,9 @@ async function fetchPlatform(platform: PlatformKey, industry: string): Promise<P
       hashtagsCount: scrapedHashtags.length,
       diagnostics: payload.diagnostics ?? [],
       ...(payload.error ? { error: payload.error } : {}),
+      ...(typeof payload.cached === "boolean" ? { cached: payload.cached } : {}),
+      ...(typeof payload.cachedAgeSec === "number" ? { cachedAgeSec: payload.cachedAgeSec } : {}),
+      ...(payload.expiresAt ? { expiresAt: payload.expiresAt } : {}),
       trends,
       scrapedHashtags,
     };
@@ -183,13 +201,16 @@ function interleave<T>(a: T[], b: T[], c: T[]): T[] {
   return out;
 }
 
-/** Fan out to 3 per-platform Edge calls in parallel; merge and track per-platform status. */
-export const getTrends = async (industry: string | null): Promise<GetTrendsResult> => {
+/**
+ * Fan out to 3 per-platform Edge calls in parallel; merge and track per-platform status.
+ * Pass `force=true` to bypass the 10-minute server-side cache and re-scrape Apify.
+ */
+export const getTrends = async (industry: string | null, force = false): Promise<GetTrendsResult> => {
   const key = industry ?? "other";
   const [tt, yt, ig] = await Promise.all([
-    fetchPlatform("tiktok", key),
-    fetchPlatform("youtube", key),
-    fetchPlatform("instagram", key),
+    fetchPlatform("tiktok", key, force),
+    fetchPlatform("youtube", key, force),
+    fetchPlatform("instagram", key, force),
   ]);
 
   const trends = interleave(tt.trends, yt.trends, ig.trends);
@@ -198,9 +219,11 @@ export const getTrends = async (industry: string | null): Promise<GetTrendsResul
 
   const liveCount = statuses.filter((s) => s.source === "live").length;
   if (liveCount === 0) {
-    return { trends: mockTrends(industry), scrapedHashtags: [], source: "mock", platforms: statuses };
+    return { trends: mockTrends(industry), scrapedHashtags: [], source: "mock", platforms: statuses, allCached: false };
   }
 
+  const livePlatforms = statuses.filter((s) => s.source === "live");
+  const allCached = livePlatforms.length > 0 && livePlatforms.every((s) => s.cached === true);
   const source: "live" | "partial" = liveCount === 3 ? "live" : "partial";
-  return { trends, scrapedHashtags, source, platforms: statuses };
+  return { trends, scrapedHashtags, source, platforms: statuses, allCached };
 };

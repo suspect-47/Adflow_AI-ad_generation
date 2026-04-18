@@ -43,15 +43,27 @@ const Trends = () => {
   const [news, setNews] = useState<NewsItem[]>([]);
   const [loadingNews, setLoadingNews] = useState(true);
 
-  const loadTrends = async () => {
-    setLoadingTrends(true);
+  const [allCached, setAllCached] = useState(false);
+  const [cachedAgeSec, setCachedAgeSec] = useState<number | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const loadTrends = async (force = false) => {
+    if (force) setRefreshing(true);
+    else setLoadingTrends(true);
     setHashtagFilter(null);
-    const { trends: nextTrends, scrapedHashtags: nextScraped, source, platforms } = await getTrends(profile?.industry ?? null);
+    const { trends: nextTrends, scrapedHashtags: nextScraped, source, platforms, allCached: cached } = await getTrends(profile?.industry ?? null, force);
     setTrends(nextTrends);
     setScrapedHashtags(nextScraped);
     setTrendsSource(source);
     setPlatformStatuses(platforms);
+    setAllCached(cached);
+    const ages = platforms
+      .filter((p) => p.cached && typeof p.cachedAgeSec === "number")
+      .map((p) => p.cachedAgeSec as number);
+    setCachedAgeSec(ages.length > 0 ? Math.max(...ages) : null);
     setLoadingTrends(false);
+    setRefreshing(false);
+    if (force) toast.success("Refreshed from Apify");
   };
 
   const loadNews = async () => {
@@ -183,23 +195,40 @@ const Trends = () => {
         <div className="grid grid-cols-1 xl:grid-cols-[1fr_360px] gap-6">
           {/* Trends feed */}
           <div className="space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3 flex-wrap">
               <div className="flex items-center gap-2">
                 <TrendingUp className="w-4 h-4 text-primary" />
                 <h2 className="font-display font-semibold text-lg">Social trends</h2>
+                {allCached && cachedAgeSec !== null ? (
+                  <Badge variant="secondary" className="text-[10px] font-normal">
+                    Cached · {cachedAgeSec < 60 ? `${cachedAgeSec}s` : `${Math.floor(cachedAgeSec / 60)}m`} old
+                  </Badge>
+                ) : null}
               </div>
-              <div className="flex gap-1 p-1 bg-muted rounded-full">
-                {(["all", "TikTok", "YouTube Shorts", "Instagram"] as const).map((f) => (
-                  <button
-                    key={f}
-                    onClick={() => setFilter(f)}
-                    className={`px-3 py-1 text-xs rounded-full transition-colors ${
-                      filter === f ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"
-                    }`}
-                  >
-                    {f === "all" ? "All" : f}
-                  </button>
-                ))}
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => loadTrends(true)}
+                  disabled={refreshing || loadingTrends}
+                  className="h-8 text-xs"
+                >
+                  <RefreshCw className={`w-3 h-3 ${refreshing ? "animate-spin" : ""}`} />
+                  {refreshing ? "Scraping…" : "Refresh"}
+                </Button>
+                <div className="flex gap-1 p-1 bg-muted rounded-full">
+                  {(["all", "TikTok", "YouTube Shorts", "Instagram"] as const).map((f) => (
+                    <button
+                      key={f}
+                      onClick={() => setFilter(f)}
+                      className={`px-3 py-1 text-xs rounded-full transition-colors ${
+                        filter === f ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"
+                      }`}
+                    >
+                      {f === "all" ? "All" : f}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 

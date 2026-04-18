@@ -9,9 +9,12 @@
 // }
 
 import { corsHeaders } from "https://esm.sh/@supabase/supabase-js@2.95.0/cors";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.95.0";
 import { apifyRunDataset, ApifyRunResult } from "../_shared/apify.ts";
 
 const WAIT_SEC = 120;
+/** Cache TTL for scraped Apify responses (per industry+platform). */
+const CACHE_TTL_MIN = 10;
 
 const DEFAULT_TIKTOK_TRENDING = "scrapier/tiktok-trending-hashtags-scraper";
 const DEFAULT_YT_TRENDING = "apidojo/youtube-trending-scraper";
@@ -430,6 +433,7 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({} as Record<string, unknown>));
     const industry = typeof body.industry === "string" ? body.industry : "other";
     const platform = normalizePlatform(body.platform);
+    const force = body.force === true;
     const token = Deno.env.get("APIFY_TOKEN");
 
     if (!platform) {
@@ -440,6 +444,31 @@ Deno.serve(async (req) => {
         diagnostics: [],
         error: "missing platform (expected 'tiktok' | 'youtube' | 'instagram')",
       });
+    }
+
+    // ---- Cache lookup ----
+    const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
+    const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const supa = SUPABASE_URL && SERVICE_ROLE ? createClient(SUPABASE_URL, SERVICE_ROLE) : null;
+
+    if (supa && !force) {
+      const { data: cached } = await supa
+        .from("trends_cache")
+        .select("payload, expires_at")
+        .eq("industry", industry)
+        .eq("platform", platform)
+        .maybeSingle();
+      if (cached && new Date(cached.expires_at).getTime() > Date.now()) {
+        const cachedAge = Math.round(
+          (Date.now() - (new Date(cached.expires_at).getTime() - CACHE_TTL_MIN * 60_000)) / 1000,
+        );
+        return respond({
+          ...(cached.payload as Record<string, unknown>),
+          cached: true,
+          cachedAgeSec: cachedAge,
+          expiresAt: cached.expires_at,
+        });
+      }
     }
 
     if (!token) {
@@ -482,13 +511,27 @@ Deno.serve(async (req) => {
     }
 
     const source: "live" | "mock" = trends.length > 0 || discLabels.length > 0 ? "live" : "mock";
-    return respond({
+    const responsePayload = {
       platform,
       trends,
       scrapedHashtags: discLabels,
       source,
       diagnostics: diag,
-    });
+    };
+
+    // ---- Cache write (only persist successful live results) ----
+    if (supa && source === "live") {
+      const expiresAt = new Date(Date.now() + CACHE_TTL_MIN * 60_000).toISOString();
+      const { error: upsertErr } = await supa
+        .from("trends_cache")
+        .upsert(
+          { industry, platform, payload: responsePayload, expires_at: expiresAt },
+          { onConflict: "industry,platform" },
+        );
+      if (upsertErr) console.error("trends_cache upsert failed", upsertErr);
+    }
+
+    return respond({ ...responsePayload, cached: false });
   } catch (e) {
     console.error("social-trends error", e);
     return respond({
