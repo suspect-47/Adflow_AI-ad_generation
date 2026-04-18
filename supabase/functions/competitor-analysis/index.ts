@@ -343,10 +343,17 @@ Deno.serve(async (req) => {
       };
     });
 
+    // Merge with existing competitors_detail — append new, update by name (case-insensitive), keep prior entries.
+    const existingDetail: any = ctx.competitors_detail || null;
+    const existingList: any[] = Array.isArray(existingDetail?.competitors) ? existingDetail.competitors : [];
+    const mergedNames = new Set(merged.map((c: any) => c.name.toLowerCase()));
+    const preserved = existingList.filter((c: any) => !mergedNames.has(String(c.name || "").toLowerCase()));
+    const combined = [...preserved, ...merged];
+
     const competitors_detail = {
       analyzed_at: new Date().toISOString(),
-      competitors: merged,
-      user_summary: synth.user_summary,
+      competitors: combined,
+      user_summary: synth.user_summary || existingDetail?.user_summary,
     };
 
     const updated_context = { ...ctx, competitors_detail };
