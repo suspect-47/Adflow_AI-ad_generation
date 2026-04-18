@@ -1,4 +1,4 @@
-import { Sparkles, TrendingUp, Wand2, LogOut, Settings, Play, LayoutGrid, Compass, Users } from "lucide-react";
+import { Sparkles, LogOut } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import {
   Sidebar,
@@ -6,6 +6,7 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
@@ -17,15 +18,7 @@ import { Button } from "@/components/ui/button";
 import { useProfile } from "@/hooks/useProfile";
 import { useAuth } from "@/contexts/AuthContext";
 import { INDUSTRY_LABELS } from "@/services/trends";
-
-const items = [
-  { title: "Discover", url: "/discover", icon: Compass },
-  { title: "Trends", url: "/trends", icon: TrendingUp },
-  { title: "Generate Ad", url: "/ads", icon: Wand2 },
-  { title: "My Ads", url: "/my-ads", icon: LayoutGrid },
-  { title: "Community", url: "/community", icon: Users },
-  { title: "Public Feed", url: "/feed", icon: Play },
-];
+import { NAV_GROUPS, NAV_ITEMS } from "@/config/nav";
 
 export const AppSidebar = () => {
   const { state } = useSidebar();
@@ -50,25 +43,49 @@ export const AppSidebar = () => {
       </SidebarHeader>
 
       <SidebarContent className="px-2">
-        <SidebarGroup>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {items.map((item) => {
-                const active = location.pathname.startsWith(item.url);
-                return (
-                  <SidebarMenuItem key={item.title}>
-                    <SidebarMenuButton asChild className={active ? "bg-sidebar-accent text-sidebar-accent-foreground font-semibold" : ""}>
-                      <NavLink to={item.url} className="flex items-center gap-3">
-                        <item.icon className="w-4 h-4 shrink-0" />
-                        {!collapsed && <span>{item.title}</span>}
-                      </NavLink>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                );
-              })}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+        {NAV_GROUPS.map((group) => {
+          const items = NAV_ITEMS.filter((i) => i.group === group.id);
+          return (
+            <SidebarGroup key={group.id}>
+              {!collapsed && (
+                <SidebarGroupLabel className="text-[10px] uppercase tracking-wider text-muted-foreground/70 font-semibold px-3">
+                  {group.label}
+                </SidebarGroupLabel>
+              )}
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  {items.map((item) => {
+                    const active = location.pathname.startsWith(item.url);
+                    return (
+                      <SidebarMenuItem key={item.title}>
+                        <SidebarMenuButton
+                          asChild
+                          tooltip={collapsed ? item.title : undefined}
+                          className={`relative ${
+                            active
+                              ? "bg-sidebar-accent text-sidebar-accent-foreground font-semibold"
+                              : ""
+                          }`}
+                        >
+                          <NavLink to={item.url} className="flex items-center gap-3">
+                            {active && (
+                              <span
+                                aria-hidden
+                                className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-full bg-gradient-primary"
+                              />
+                            )}
+                            <item.icon className="w-4 h-4 shrink-0" />
+                            {!collapsed && <span>{item.title}</span>}
+                          </NavLink>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    );
+                  })}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          );
+        })}
       </SidebarContent>
 
       <SidebarFooter className="p-3">
