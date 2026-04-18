@@ -10,6 +10,15 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Send, Sparkles, Wand2, Download, Copy, RefreshCw, Save, Loader2, Bot, User as UserIcon } from "lucide-react";
 import { Trend } from "@/services/trends";
+import { celebratePublish } from "@/components/PublishCelebration";
+
+const GEN_STAGES = [
+  "Analyzing your brand...",
+  "Studying the trend...",
+  "Writing punchy copy...",
+  "Painting the visual...",
+  "Polishing the details...",
+];
 
 interface AdBrief {
   headline: string;
@@ -38,7 +47,17 @@ const GenerateAd = () => {
   const [ad, setAd] = useState<AdBrief | null>(null);
   const [adImage, setAdImage] = useState<string | null>(null);
   const [trendContext, setTrendContext] = useState<Trend | null>(null);
+  const [stageIdx, setStageIdx] = useState(0);
+  const [revealKey, setRevealKey] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  // Cycle status pills while generating
+  useEffect(() => {
+    if (!generating) return;
+    setStageIdx(0);
+    const t = setInterval(() => setStageIdx((i) => (i + 1) % GEN_STAGES.length), 1800);
+    return () => clearInterval(t);
+  }, [generating]);
 
   useEffect(() => {
     const stored = sessionStorage.getItem("adflow_trend");
@@ -147,6 +166,7 @@ const GenerateAd = () => {
       if (data?.error) throw new Error(data.error);
       setAd(data.brief);
       setAdImage(data.image_url);
+      setRevealKey((k) => k + 1);
       toast.success("Ad generated!");
     } catch (e: any) {
       toast.error(e.message || "Generation failed");
@@ -167,8 +187,18 @@ const GenerateAd = () => {
       brief: ad as any,
       is_public: publish,
     });
-    if (error) toast.error(error.message);
-    else toast.success(publish ? "Published to the public feed 🎉" : "Saved to your library");
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    if (publish) {
+      celebratePublish();
+      toast.success("Live on the feed 🎉", {
+        action: { label: "View", onClick: () => window.open("/feed", "_blank") },
+      });
+    } else {
+      toast.success("Saved to your library");
+    }
   };
 
   const copyAd = () => {
