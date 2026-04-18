@@ -21,7 +21,7 @@ export const ACME_FOODS_CONTEXT = {
     },
     hashtags: ["#realfood", "#pantrygoals", "#weeknightdinner", "#cleanlabel", "#comfortfood"],
     brand_colors: { primary: "#C8102E", secondary: "#F5E6D3", accent: "#1F4E3D" },
-    competitors: ["Campbell's", "Progresso", "Amy's Kitchen", "Healthy Choice", "Annie's"],
+    competitors: ["Campbell's", "Progresso", "Amy's Kitchen", "Healthy Choice", "Annie's", "Kettle & Fire", "Pacific Foods", "Wolfgang Puck", "Trader Joe's"],
   },
   recent_news: [
     {
