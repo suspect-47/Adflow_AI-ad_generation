@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner";
 import { Camera, Loader2, Sparkles, Check, Globe, Palette, Users, TrendingUp } from "lucide-react";
 import { z } from "zod";
+import { ACME_FOODS_CONTEXT, isAcmeFoods } from "@/lib/demoBrands";
 
 const INDUSTRIES = [
   { value: "technology", label: "Technology" },
@@ -53,6 +54,7 @@ const Onboarding = () => {
   const [saving, setSaving] = useState(false);
   const [enriching, setEnriching] = useState(false);
   const [stepIdx, setStepIdx] = useState(0);
+  const [showErrors, setShowErrors] = useState(false);
 
   // Animate the step pills while enriching
   useEffect(() => {
@@ -62,6 +64,21 @@ const Onboarding = () => {
     }, 1400);
     return () => clearInterval(t);
   }, [enriching]);
+
+  // Validation: live-checked
+  const validation = profileSchema.safeParse({
+    company_name: companyName,
+    company_email: companyEmail,
+    industry,
+  });
+  const isValid = validation.success;
+  const fieldErrors: Record<string, string> = {};
+  if (!validation.success) {
+    for (const issue of validation.error.errors) {
+      const k = issue.path[0] as string;
+      if (!fieldErrors[k]) fieldErrors[k] = issue.message;
+    }
+  }
 
   if (authLoading || profileLoading) {
     return <div className="flex min-h-screen items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
@@ -93,41 +110,53 @@ const Onboarding = () => {
   };
 
   const handleSubmit = async () => {
-    const parsed = profileSchema.safeParse({ company_name: companyName, company_email: companyEmail, industry });
-    if (!parsed.success) {
-      toast.error(parsed.error.errors[0].message);
+    setShowErrors(true);
+    if (!isValid) {
+      toast.error(validation.error?.errors[0]?.message || "Please complete all fields");
       return;
     }
     setSaving(true);
     try {
-      // 1. Save baseline profile
+      // Acme demo seed: pre-populate company_context for instant demo
+      const seedAcme = isAcmeFoods(companyName, companyEmail);
+      const updatePayload: any = {
+        company_name: companyName.trim(),
+        company_email: companyEmail.trim(),
+        industry: industry as any,
+        avatar_url: avatarUrl || (seedAcme ? ACME_FOODS_CONTEXT.logo_url : null),
+        onboarding_complete: true,
+      };
+      if (seedAcme) {
+        updatePayload.company_context = ACME_FOODS_CONTEXT;
+        updatePayload.website_url = `https://${ACME_FOODS_CONTEXT.domain}`;
+      }
+
       const { error } = await supabase
         .from("profiles")
-        .update({
-          company_name: companyName.trim(),
-          company_email: companyEmail.trim(),
-          industry: industry as any,
-          avatar_url: avatarUrl,
-          onboarding_complete: true,
-        })
+        .update(updatePayload)
         .eq("id", user.id);
       if (error) throw error;
 
-      // 2. Kick off enrichment with visible progress
+      // 2. Kick off enrichment with visible progress (skip for Acme — already seeded)
       setSaving(false);
       setEnriching(true);
       setStepIdx(0);
 
-      try {
-        await supabase.functions.invoke("enrich-company", {
-          body: {
-            company_name: companyName.trim(),
-            company_email: companyEmail.trim(),
-            industry,
-          },
-        });
-      } catch (e) {
-        console.error("Enrichment failed (non-blocking):", e);
+      if (!seedAcme) {
+        try {
+          await supabase.functions.invoke("enrich-company", {
+            body: {
+              company_name: companyName.trim(),
+              company_email: companyEmail.trim(),
+              industry,
+            },
+          });
+        } catch (e) {
+          console.error("Enrichment failed (non-blocking):", e);
+        }
+      } else {
+        // Brief delay so the loading screen feels real for the demo
+        await new Promise((r) => setTimeout(r, 2200));
       }
 
       await refetch();
@@ -140,7 +169,6 @@ const Onboarding = () => {
     }
   };
 
-  // ===== Enrichment loading screen =====
   if (enriching) {
     return (
       <div className="min-h-screen bg-gradient-soft flex items-center justify-center p-4">
@@ -190,7 +218,7 @@ const Onboarding = () => {
             <span className="text-2xl font-display font-bold">AdFlow</span>
           </div>
           <h1 className="text-3xl font-display font-bold">Set up your company</h1>
-          <p className="text-muted-foreground mt-2">We'll personalize trends, news, and ad ideas for you.</p>
+          <p className="text-muted-foreground mt-2">We need these details before you can use AdFlow.</p>
         </div>
 
         <Card className="p-8 shadow-elegant animate-fade-in">
@@ -217,33 +245,59 @@ const Onboarding = () => {
 
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label>Company name</Label>
-              <Input value={companyName} onChange={(e) => setCompanyName(e.target.value)} placeholder="Acme Foods Inc." />
+              <Label>Company name <span className="text-destructive">*</span></Label>
+              <Input
+                value={companyName}
+                onChange={(e) => setCompanyName(e.target.value)}
+                placeholder="Acme Foods Inc."
+                aria-invalid={showErrors && !!fieldErrors.company_name}
+              />
+              {showErrors && fieldErrors.company_name && (
+                <p className="text-xs text-destructive">{fieldErrors.company_name}</p>
+              )}
             </div>
             <div className="space-y-2">
-              <Label>Official company email</Label>
-              <Input type="email" value={companyEmail} onChange={(e) => setCompanyEmail(e.target.value)} placeholder="hello@acme.com" />
-              <p className="text-xs text-muted-foreground">We use your domain to auto-fetch your logo and brand info.</p>
+              <Label>Official company email <span className="text-destructive">*</span></Label>
+              <Input
+                type="email"
+                value={companyEmail}
+                onChange={(e) => setCompanyEmail(e.target.value)}
+                placeholder="hello@acme.com"
+                aria-invalid={showErrors && !!fieldErrors.company_email}
+              />
+              {showErrors && fieldErrors.company_email ? (
+                <p className="text-xs text-destructive">{fieldErrors.company_email}</p>
+              ) : (
+                <p className="text-xs text-muted-foreground">We use your domain to auto-fetch your logo and brand info.</p>
+              )}
             </div>
             <div className="space-y-2">
-              <Label>Industry</Label>
+              <Label>Industry <span className="text-destructive">*</span></Label>
               <Select value={industry} onValueChange={setIndustry}>
-                <SelectTrigger><SelectValue placeholder="Select your industry" /></SelectTrigger>
+                <SelectTrigger aria-invalid={showErrors && !!fieldErrors.industry}><SelectValue placeholder="Select your industry" /></SelectTrigger>
                 <SelectContent>
                   {INDUSTRIES.map((i) => (
                     <SelectItem key={i.value} value={i.value}>{i.label}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
+              {showErrors && fieldErrors.industry && (
+                <p className="text-xs text-destructive">{fieldErrors.industry}</p>
+              )}
             </div>
 
             <Button
               className="w-full bg-gradient-primary text-primary-foreground border-0 animate-gradient mt-4"
               onClick={handleSubmit}
-              disabled={saving}
+              disabled={saving || !isValid}
             >
               {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : "Continue to AdFlow"}
             </Button>
+            {!isValid && (
+              <p className="text-xs text-center text-muted-foreground">
+                Fill in all required fields to continue.
+              </p>
+            )}
           </div>
         </Card>
       </div>

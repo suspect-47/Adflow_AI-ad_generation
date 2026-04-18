@@ -43,9 +43,22 @@ const Auth = () => {
         toast.success("Account created! Let's set up your company.");
         navigate("/onboarding");
       } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        const { data: signInData, error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
         toast.success("Welcome back!");
+        // Check onboarding status — incomplete users go to onboarding, not /trends.
+        const uid = signInData.user?.id;
+        if (uid) {
+          const { data: prof } = await supabase
+            .from("profiles")
+            .select("onboarding_complete")
+            .eq("id", uid)
+            .maybeSingle();
+          if (!prof?.onboarding_complete) {
+            navigate("/onboarding");
+            return;
+          }
+        }
         navigate("/trends");
       }
     } catch (e: any) {
