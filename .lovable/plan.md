@@ -1,61 +1,54 @@
 
 
-## Rewrite About page as a narrative story
+## Add Competitors page — benchmark against Fortune 500 rivals
 
-Transform `src/pages/About.tsx` from a feature-grid layout into a story-driven page judges can read top-to-bottom and immediately understand what AdFlow is, why it exists, and how it works.
+A new page at `/competitors` that shows the user their main market competitors (real Fortune 500 brands when applicable, like Coca-Cola for a soda startup, Campbell's for a soup brand) and compares AdFlow's ad approach side-by-side.
 
-### Narrative arc (sections in order)
+### What the user sees
 
-1. **Hero — "The pitch in one breath"**
-   Big headline + 2-sentence elevator pitch. Keep the two CTAs (Browse trends / Generate an ad).
+1. **Header** — "Your competitors" with their own company chip.
+2. **Competitor cards (3–5)** — for each rival:
+   - Logo (Clearbit), name, ticker if public, est. revenue band, HQ
+   - 1-line positioning ("Premium energy drink, athlete-led marketing")
+   - Their **typical ad angle** (e.g. "extreme sports sponsorships, bold red/yellow palette, adrenaline copy")
+   - Their **dominant platforms** (TikTok / YouTube / Instagram)
+   - A "How you can differentiate" callout — 2–3 specific angles AdFlow recommends based on the gap
+3. **Side-by-side comparison table** — You vs each competitor across: brand tone, target audience, content style, ad cadence, price tier
+4. **"Generate a counter-campaign" CTA** on each card → routes to `/ads` with the competitor pre-loaded in the brief context
 
-2. **The problem — "Why we built AdFlow"**
-   Short prose: marketers are drowning in TikTok/Reels/Shorts, trends die in 48 hours, and small teams can't watch every platform 24/7. By the time you spot a trend manually, it's already saturated.
+### How the data is built
 
-3. **The insight — "What if your ads started where culture is?"**
-   One-paragraph thesis: the best ads today don't come from briefs — they come from remixing what's already resonating. AdFlow turns that observation into a workflow.
+A new edge function `competitor-analysis` (called on first visit, cached in `profiles.company_context.competitors_detail`):
 
-4. **The story of one ad — "From hashtag to headline in 4 minutes"**
-   A walkthrough told as a mini-narrative with 5 numbered beats:
-   - **00:00** You pick your industry (one of 8: Tech, Fashion, Food, Fitness, Beauty, Travel, Finance, Gaming).
-   - **00:30** AdFlow's scrapers (TikTok, YouTube Shorts, Instagram via Apify) surface what's trending *for that industry, right now*.
-   - **01:30** Our recommender ranks them by industry match, your past remix history, engagement velocity, and recency — so the top of the page is *yours*, not generic.
-   - **02:30** You drop 1–5 trends into the Remix Cart. AdFlow's AI fuses them into one coherent campaign — headline, body, CTA, and a generated hero image.
-   - **04:00** You publish to your library, share to Community, or push to the Public Feed.
+1. Read `profiles.company_context.brand.competitors[]` (already inferred at onboarding).
+2. For each name, in parallel:
+   - **Firecrawl scrape** their `.com` homepage → extract positioning, tone, hero copy
+   - **Clearbit logo** via guessed domain
+   - **NewsAPI** → 2 most recent headlines (shows they're active)
+3. **AI synthesis call** (Gemini 2.5 Flash, single batched call) → returns structured comparison: positioning, ad_angle, platforms[], price_tier, differentiation_tips[] for each, plus a side-by-side matrix vs the user's brand.
+4. Save to `profiles.company_context.competitors_detail` so subsequent visits are instant.
+5. "Refresh" button re-runs the analysis.
 
-5. **What makes it different — 3 prose-style differentiators** (not a grid of 6 cards):
-   - *Recommendation, not a firehose* — explain the scoring.
-   - *Remix-first, not blank-page* — explain the cart and multi-fusion.
-   - *Live data, cached smart* — 10-min cache, parallel actor runs, never a blank page.
-
-6. **The full app tour — "Every room in the house"**
-   Keep the Create / Explore nav cards (they're useful for judges to click into) but introduce them with a sentence each and tighten the layout.
-
-7. **Under the hood — "For the curious"**
-   Keep the tech stack table but frame it: "If you opened the engine bay, here's what you'd find."
-
-8. **Where we're going — roadmap as a closing paragraph + bullets**
-   Frame it honestly: what ships next and why.
-
-9. **Closing CTA**
-   "Pick a trend. Ship an ad. That's the whole loop."
-
-### Style rules
-- Conversational, second person ("you"), present tense.
-- Short paragraphs (2–4 sentences).
-- Keep all existing imports/components — no new dependencies.
-- Keep the STATS strip (industries / platforms / cache TTL / remix cap) but move it under the hero so judges see scale immediately.
-- Drop the 5-card "PIPELINE_STEPS" grid — replaced by the prose walkthrough in section 4 (with inline icons).
-- Drop the "Design principles" 6-card grid — folded into section 5 as 3 prose blocks.
-- Keep platform list (TikTok / YouTube / Instagram) but reframe as "Where we listen."
-
-### File
+### Files
 
 | File | Change |
 |---|---|
-| `src/pages/About.tsx` | Full rewrite of section content + ordering. Same imports, same layout shell, same `AppLayout` wrapper. |
+| `src/pages/Competitors.tsx` | New page — header, competitor card grid, comparison table, refresh button, loading skeletons |
+| `src/App.tsx` | Add `<Route path="/competitors" element={<ProtectedRoute><Competitors/></ProtectedRoute>} />` |
+| `src/config/nav.ts` | Add nav item: `Competitors` (icon: `Swords`), group `create`, description "See how Fortune 500 rivals advertise" |
+| `supabase/functions/competitor-analysis/index.ts` | New edge function: reads competitors[], scrapes via Firecrawl in parallel, fetches news, synthesizes via Lovable AI, persists to `profiles.company_context.competitors_detail` |
+| `supabase/config.toml` | Register new function (auto-deploys) |
+| `src/pages/About.tsx` | Add 1 sentence in Chapter 6 ("Every room in the house") referencing the new Competitors page |
+
+### Tech notes
+
+- **No DB migration needed** — competitor data lives inside the existing `profiles.company_context` JSONB.
+- Reuses existing Firecrawl, NewsAPI, and Lovable AI infrastructure (no new secrets).
+- If the AI didn't return competitors at onboarding (older accounts), the page shows a "Run analysis" button that triggers a one-shot competitor inference first.
+- Empty/error state: friendly card explaining we couldn't auto-detect competitors + manual text input to add 1–5 names, which then runs the same analysis.
 
 ### Out of scope
-- No new routes, no new data, no backend changes.
-- Not touching nav config or any other page.
+- Real-time competitor ad scraping (Meta Ad Library) — future enhancement, noted as "coming soon" pill
+- Historical competitor performance trends
+- Multi-user competitor sharing
 
