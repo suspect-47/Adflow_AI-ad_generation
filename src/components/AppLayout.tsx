@@ -39,32 +39,6 @@ export const AppLayout = ({ children }: { children: ReactNode }) => {
               </span>
             </Link>
 
-            {/* Always-visible top nav, grouped by Create / Explore */}
-            <nav className="hidden lg:flex items-center gap-1 ml-4">
-              {NAV_GROUPS.map((group, gIdx) => (
-                <div key={group.id} className="flex items-center gap-1">
-                  {gIdx > 0 && <div className="w-px h-5 bg-border mx-2" aria-hidden />}
-                  {NAV_ITEMS.filter((i) => i.group === group.id).map((item) => {
-                    const active = location.pathname.startsWith(item.url);
-                    return (
-                      <NavLink
-                        key={item.url}
-                        to={item.url}
-                        className={`px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 transition-all ${
-                          active
-                            ? "bg-gradient-primary text-primary-foreground shadow-glow"
-                            : "text-muted-foreground hover:text-foreground hover:bg-accent"
-                        }`}
-                      >
-                        <item.icon className="w-3.5 h-3.5" />
-                        {item.title}
-                      </NavLink>
-                    );
-                  })}
-                </div>
-              ))}
-            </nav>
-
             <div className="flex-1" />
             <div className="relative hidden xl:block w-64">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
