@@ -35,6 +35,9 @@ interface ChatMsg {
 
 const SUGGESTIONS = ["Make it funnier", "Target Gen Z", "Add urgency", "More premium tone", "Emphasize sustainability"];
 
+interface RemixAdRef { id: string; headline: string | null; body: string | null; cta: string | null; image_url: string | null; }
+interface RemixTrendRef { id: string; title: string; platform?: string | null; thumbnail?: string | null; views?: any; hashtags?: string[]; creator?: string | null; }
+
 const GenerateAd = () => {
   const { user } = useAuth();
   const { profile } = useProfile();
@@ -47,6 +50,8 @@ const GenerateAd = () => {
   const [ad, setAd] = useState<AdBrief | null>(null);
   const [adImage, setAdImage] = useState<string | null>(null);
   const [trendContext, setTrendContext] = useState<Trend | null>(null);
+  const [trendBatch, setTrendBatch] = useState<RemixTrendRef[]>([]);
+  const [adBatch, setAdBatch] = useState<RemixAdRef[]>([]);
   const [stageIdx, setStageIdx] = useState(0);
   const [revealKey, setRevealKey] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -60,6 +65,50 @@ const GenerateAd = () => {
   }, [generating]);
 
   useEffect(() => {
+    // 1) Multi-item batch (highest priority)
+    const batch = sessionStorage.getItem("adflow_remix_batch");
+    if (batch) {
+      try {
+        const items = JSON.parse(batch) as Array<{ kind: "trend" | "ad"; id: string; title: string; thumbnail: string | null; platform?: string | null; hashtags?: string[]; creator?: string | null; views?: any; body?: string | null; cta?: string | null; }>;
+        const trends: RemixTrendRef[] = [];
+        const ads: RemixAdRef[] = [];
+        for (const it of items) {
+          if (it.kind === "trend") {
+            trends.push({ id: it.id, title: it.title, platform: it.platform, thumbnail: it.thumbnail, views: it.views, hashtags: it.hashtags, creator: it.creator });
+          } else {
+            ads.push({ id: it.id, headline: it.title, body: it.body ?? null, cta: it.cta ?? null, image_url: it.thumbnail });
+          }
+        }
+        setTrendBatch(trends);
+        setAdBatch(ads);
+        sessionStorage.removeItem("adflow_remix_batch");
+        const titles = items.map((i) => `"${i.title.slice(0, 40)}"`).join(", ");
+        setMessages((prev) => [
+          ...prev,
+          { role: "assistant", content: `You picked ${items.length} inspirations: ${titles}. I'll fuse them into one campaign — tell me about your product, audience, and the vibe.` },
+        ]);
+        return;
+      } catch (e) {
+        console.error("bad remix batch", e);
+      }
+    }
+
+    // 2) Single ad remix
+    const adRemix = sessionStorage.getItem("adflow_remix_ad");
+    if (adRemix) {
+      try {
+        const a: RemixAdRef = JSON.parse(adRemix);
+        setAdBatch([a]);
+        sessionStorage.removeItem("adflow_remix_ad");
+        setMessages((prev) => [
+          ...prev,
+          { role: "assistant", content: `Remixing the ad "${a.headline ?? "(untitled)"}" — I'll keep the spirit but make it yours. What's the angle for your version?` },
+        ]);
+        return;
+      } catch (e) { console.error(e); }
+    }
+
+    // 3) Single trend (legacy)
     const stored = sessionStorage.getItem("adflow_trend");
     if (stored) {
       const t: Trend = JSON.parse(stored);
