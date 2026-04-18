@@ -197,10 +197,19 @@ Deno.serve(async (req) => {
       }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
+    // Dedupe by (platform, external_id) — Postgres rejects upserts that hit the same key twice in one batch
+    const seen = new Set<string>();
+    const deduped = allTrends.filter((t) => {
+      const k = `${t.platform}::${t.external_id}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+
     // Upsert (platform + external_id is unique)
     const { error, count } = await supabase
       .from("trends")
-      .upsert(allTrends, { onConflict: "platform,external_id", count: "exact" });
+      .upsert(deduped, { onConflict: "platform,external_id", count: "exact" });
 
     if (error) {
       console.error("Upsert error", error);
