@@ -12,7 +12,20 @@ Deno.serve(async (req) => {
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
 
     // 1) Extract structured ad brief via tool calling
-    const briefSys = `You are an expert ad copywriter. Based on the conversation, generate a single ad concept for ${context?.company ?? "the company"} (${context?.industry ?? "general"} industry)${context?.trend ? `, inspired by the trending content "${context.trend.title}"` : ""}. Be punchy, modern, and on-brand.`;
+    const trendsArr: any[] = Array.isArray(context?.trends) ? context.trends : [];
+    const adsArr: any[] = Array.isArray(context?.ads) ? context.ads : [];
+
+    const fusionBlock =
+      trendsArr.length + adsArr.length > 1
+        ? `\n\nFUSE these ${trendsArr.length + adsArr.length} inspirations into ONE coherent ad:\n` +
+          trendsArr.map((t, i) => `  Trend ${i + 1}: "${t.title}" (${t.platform ?? "?"}; #${(t.hashtags ?? []).join(" #")})`).join("\n") +
+          (trendsArr.length && adsArr.length ? "\n" : "") +
+          adsArr.map((a, i) => `  Reference ad ${i + 1}: "${a.headline ?? ""}" — ${a.body ?? ""}`).join("\n")
+        : context?.trend
+          ? `, inspired by the trending content "${context.trend.title}"`
+          : "";
+
+    const briefSys = `You are an expert ad copywriter. Based on the conversation, generate a single ad concept for ${context?.company ?? "the company"} (${context?.industry ?? "general"} industry)${fusionBlock}. Be punchy, modern, and on-brand.`;
 
     const briefResp = await fetch(GATEWAY, {
       method: "POST",

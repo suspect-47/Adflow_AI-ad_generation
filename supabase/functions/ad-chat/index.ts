@@ -9,12 +9,25 @@ Deno.serve(async (req) => {
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
 
+    const trendsArr: any[] = Array.isArray(context?.trends) ? context.trends : [];
+    const adsArr: any[] = Array.isArray(context?.ads) ? context.ads : [];
+
+    const fusionBlock =
+      trendsArr.length + adsArr.length > 1
+        ? `\n\nThe user wants to FUSE ${trendsArr.length + adsArr.length} inspirations into one campaign:\n` +
+          trendsArr.map((t, i) => `  Trend ${i + 1}: "${t.title}" (${t.platform ?? "?"}, hashtags: ${(t.hashtags ?? []).join(" ")})`).join("\n") +
+          (trendsArr.length && adsArr.length ? "\n" : "") +
+          adsArr.map((a, i) => `  Ad ${i + 1}: "${a.headline ?? "(untitled)"}" — ${a.body ?? ""}`).join("\n") +
+          `\nYour job is to identify the COMMON THREAD and propose ONE coherent ad concept that blends them.`
+        : context?.trend
+          ? `\n- Building from trending content: "${context.trend.title}" (${context.trend.platform}, ${context.trend.views} views, hashtags: ${context.trend.hashtags?.join(" ")})`
+          : "";
+
     const sys = `You are AdFlow, an expert AI ad strategist. Help the user craft a compelling ad through conversation.
 
 Company context:
 - Company: ${context?.company ?? "unknown"}
-- Industry: ${context?.industry ?? "unknown"}
-${context?.trend ? `- Building from trending content: "${context.trend.title}" (${context.trend.platform}, ${context.trend.views} views, hashtags: ${context.trend.hashtags?.join(" ")})` : ""}
+- Industry: ${context?.industry ?? "unknown"}${fusionBlock}
 
 Be concise, energetic, and concrete. Ask focused questions to learn: product, target audience, key benefit, tone, and platform. Keep replies under 3 short sentences. When you have enough, suggest the user click "Generate" or say so explicitly.`;
 
