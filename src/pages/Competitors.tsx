@@ -31,6 +31,8 @@ interface Competitor {
   differentiation_tips?: string[];
   logo_url?: string;
   headlines?: { title: string; url: string; source: string }[];
+  brand_colors?: { primary?: string; secondary?: string; accent?: string } | null;
+  firecrawl_success?: boolean;
 }
 
 interface CompetitorsDetail {
