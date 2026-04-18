@@ -294,8 +294,8 @@ const Feed = () => {
               />
             ))}
 
-            {/* Top-left badge */}
-            <div className="absolute top-16 left-4 z-10 flex items-center gap-2">
+            {/* Top-left badge — sits below the sticky header */}
+            <div className="absolute top-20 left-4 z-10 flex items-center gap-2">
               <span className={`px-2.5 py-1 rounded-full text-xs font-semibold backdrop-blur-md ${
                 item.kind === "ad"
                   ? "bg-gradient-primary text-primary-foreground shadow-glow"
