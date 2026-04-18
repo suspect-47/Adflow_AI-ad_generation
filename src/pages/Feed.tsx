@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Heart, Share2, Sparkles, ArrowDown, LogIn, Loader2, MessageCircle, Wand2, Volume2, VolumeX, Play, ExternalLink } from "lucide-react";
+import { Heart, Share2, Sparkles, ArrowDown, LogIn, Loader2, MessageCircle, Wand2, Volume2, VolumeX, Play, ExternalLink, TrendingUp, LayoutGrid } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { useAuth } from "@/contexts/AuthContext";
 
 interface FeedItem {
   id: string;
