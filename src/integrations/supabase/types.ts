@@ -110,6 +110,69 @@ export type Database = {
         }
         Relationships: []
       }
+      trends: {
+        Row: {
+          comments: number | null
+          created_at: string
+          creator: string | null
+          description: string | null
+          engagement_rate: number | null
+          external_id: string
+          hashtags: string[] | null
+          id: string
+          industry: Database["public"]["Enums"]["industry_type"]
+          likes: number | null
+          platform: string
+          raw_payload: Json | null
+          scraped_at: string
+          shares: number | null
+          thumbnail_url: string | null
+          title: string
+          video_url: string | null
+          views: number | null
+        }
+        Insert: {
+          comments?: number | null
+          created_at?: string
+          creator?: string | null
+          description?: string | null
+          engagement_rate?: number | null
+          external_id: string
+          hashtags?: string[] | null
+          id?: string
+          industry: Database["public"]["Enums"]["industry_type"]
+          likes?: number | null
+          platform: string
+          raw_payload?: Json | null
+          scraped_at?: string
+          shares?: number | null
+          thumbnail_url?: string | null
+          title: string
+          video_url?: string | null
+          views?: number | null
+        }
+        Update: {
+          comments?: number | null
+          created_at?: string
+          creator?: string | null
+          description?: string | null
+          engagement_rate?: number | null
+          external_id?: string
+          hashtags?: string[] | null
+          id?: string
+          industry?: Database["public"]["Enums"]["industry_type"]
+          likes?: number | null
+          platform?: string
+          raw_payload?: Json | null
+          scraped_at?: string
+          shares?: number | null
+          thumbnail_url?: string | null
+          title?: string
+          video_url?: string | null
+          views?: number | null
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string
