@@ -1,7 +1,12 @@
 // Scrape trends from Apify actors (TikTok, YouTube Shorts) and upsert into the `trends` table.
 // Triggered manually (POST with optional { industries: [...] }) or via cron.
-// Requires APIFY_TOKEN secret. Actor IDs are placeholders — replace with your chosen actors.
+// Requires APIFY_TOKEN secret. Caps each platform to 10 results per industry per call.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.95.0";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
 import { corsHeaders } from "https://esm.sh/@supabase/supabase-js@2.95.0/cors";
 
 // ---- CONFIG: replace these actor IDs once you pick your Apify actors ----
