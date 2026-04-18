@@ -60,10 +60,10 @@ const MyAds = () => {
     }
     if (next) {
       celebratePublish();
-      toast.success("Live on the feed 🎉", {
+      toast.success("Live in the community 🎉", {
         action: {
           label: "View",
-          onClick: () => window.open("/feed", "_blank"),
+          onClick: () => window.open("/community", "_blank"),
         },
       });
     } else {

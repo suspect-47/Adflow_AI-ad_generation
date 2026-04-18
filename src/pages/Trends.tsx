@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Loader2, Play, RefreshCw, ExternalLink, Newspaper, TrendingUp, Wand2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { TrendPreviewDialog } from "@/components/TrendPreviewDialog";
 
 interface NewsItem {
   title: string;
@@ -27,6 +28,7 @@ const Trends = () => {
 
   const [news, setNews] = useState<NewsItem[]>([]);
   const [loadingNews, setLoadingNews] = useState(true);
+  const [previewTrend, setPreviewTrend] = useState<Trend | null>(null);
 
   const loadTrends = async () => {
     setLoadingTrends(true);
@@ -111,6 +113,7 @@ const Trends = () => {
                   <Card
                     key={t.id}
                     className="group overflow-hidden border-border/50 hover:shadow-elegant transition-all hover:-translate-y-1 cursor-pointer"
+                    onClick={() => setPreviewTrend(t)}
                   >
                     <div className="relative aspect-[3/4] overflow-hidden">
                       <img src={t.thumbnail} alt={t.title} className="w-full h-full object-cover transition-transform group-hover:scale-105" />
@@ -118,6 +121,11 @@ const Trends = () => {
                       <Badge className="absolute top-3 left-3 bg-background/90 text-foreground border-0">
                         <Play className="w-3 h-3 mr-1" /> {t.platform}
                       </Badge>
+                      <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                        <div className="w-14 h-14 rounded-full bg-background/30 backdrop-blur-md flex items-center justify-center">
+                          <Play className="w-7 h-7 text-primary-foreground fill-primary-foreground ml-0.5" />
+                        </div>
+                      </div>
                       <div className="absolute bottom-0 left-0 right-0 p-3 text-primary-foreground">
                         <p className="font-semibold text-sm line-clamp-2">{t.title}</p>
                         <p className="text-xs opacity-90 mt-1">{t.creator}</p>
@@ -136,7 +144,7 @@ const Trends = () => {
                       <Button
                         size="sm"
                         className="w-full bg-gradient-primary text-primary-foreground border-0 h-8 text-xs"
-                        onClick={() => useInAd(t)}
+                        onClick={(e) => { e.stopPropagation(); useInAd(t); }}
                       >
                         <Wand2 className="w-3 h-3" /> Use in Ad
                       </Button>
@@ -195,6 +203,12 @@ const Trends = () => {
           </div>
         </div>
       </div>
+
+      <TrendPreviewDialog
+        trend={previewTrend}
+        onOpenChange={(open) => !open && setPreviewTrend(null)}
+        onUseInAd={(t) => { setPreviewTrend(null); useInAd(t); }}
+      />
     </AppLayout>
   );
 };
