@@ -98,13 +98,13 @@
 
 @layer utilities {
   .bg-gradient-primary {
-    background: var(--gradient-primary);
+    background-image: var(--gradient-primary);
   }
   .bg-gradient-soft {
-    background: var(--gradient-soft);
+    background-image: var(--gradient-soft);
   }
   .bg-gradient-canvas {
-    background: var(--gradient-canvas);
+    background-image: var(--gradient-canvas);
   }
   .shadow-card {
     box-shadow: var(--shadow-card);
