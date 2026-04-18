@@ -33,8 +33,12 @@ const Feed = () => {
   const [liked, setLiked] = useState<Record<string, boolean>>({});
   const [bursts, setBursts] = useState<Record<string, HeartBurst[]>>({});
   const [hintVisible, setHintVisible] = useState(true);
+  const [muted, setMuted] = useState(true);
+  const [paused, setPaused] = useState(false);
+  const [videoErrored, setVideoErrored] = useState<Record<string, boolean>>({});
   const containerRef = useRef<HTMLDivElement>(null);
   const lastTapRef = useRef<{ id: string; t: number } | null>(null);
+  const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
 
   useEffect(() => {
     (async () => {
