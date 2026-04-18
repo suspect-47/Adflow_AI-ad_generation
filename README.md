@@ -54,6 +54,8 @@ All tables live in the `public` schema. Row-Level Security is **enabled on every
 One row per auth user. Created automatically by the `handle_new_user()` trigger.
 - `id uuid` (= `auth.users.id`)
 - `company_name`, `company_email`, `industry` (enum), `avatar_url`
+- `website_url text` — derived from the company email domain during onboarding
+- `company_context jsonb` — auto-enriched brand data (see §6 Onboarding enrichment)
 - `onboarding_complete bool`
 - RLS: user can `SELECT/INSERT/UPDATE` only their own row.
 
