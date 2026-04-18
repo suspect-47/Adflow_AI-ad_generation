@@ -149,6 +149,19 @@ const Feed = () => {
     if (isLiked && x !== undefined && y !== undefined) burstHeart(item.id, x, y);
   };
 
+  const togglePlay = () => {
+    setPaused((p) => {
+      const next = !p;
+      const item = items[activeIdx];
+      const vid = item ? videoRefs.current[item.id] : null;
+      if (vid) {
+        if (next) vid.pause();
+        else vid.play().catch(() => {});
+      }
+      return next;
+    });
+  };
+
   const handleSlideTap = (item: FeedItem, e: React.MouseEvent) => {
     const now = Date.now();
     const last = lastTapRef.current;
@@ -162,6 +175,14 @@ const Feed = () => {
       lastTapRef.current = null;
     } else {
       lastTapRef.current = { id: item.id, t: now };
+      // Single-tap on a video slide → toggle play/pause after the double-tap window
+      if (item.video_url && !videoErrored[item.id]) {
+        setTimeout(() => {
+          if (lastTapRef.current?.id === item.id && lastTapRef.current?.t === now) {
+            togglePlay();
+          }
+        }, 280);
+      }
     }
   };
 
