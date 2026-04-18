@@ -277,9 +277,34 @@ const Feed = () => {
           >
             {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
           </button>
-          <Button asChild size="sm" variant="secondary">
-            <Link to="/auth"><LogIn className="w-3.5 h-3.5 mr-1" /> Sign in</Link>
-          </Button>
+
+          {user ? (
+            <>
+              <Link
+                to="/trends"
+                className="hidden sm:flex items-center gap-1.5 px-3 h-9 rounded-full bg-foreground/40 hover:bg-foreground/60 backdrop-blur-md text-primary-foreground text-xs font-medium transition-colors"
+              >
+                <TrendingUp className="w-3.5 h-3.5" /> Trends
+              </Link>
+              <Link
+                to="/my-ads"
+                className="hidden sm:flex items-center gap-1.5 px-3 h-9 rounded-full bg-foreground/40 hover:bg-foreground/60 backdrop-blur-md text-primary-foreground text-xs font-medium transition-colors"
+              >
+                <LayoutGrid className="w-3.5 h-3.5" /> My Ads
+              </Link>
+              <Button
+                asChild
+                size="sm"
+                className="bg-gradient-primary text-primary-foreground border-0 shadow-glow"
+              >
+                <Link to="/ads"><Wand2 className="w-3.5 h-3.5 mr-1" /> Generate</Link>
+              </Button>
+            </>
+          ) : (
+            <Button asChild size="sm" variant="secondary">
+              <Link to="/auth"><LogIn className="w-3.5 h-3.5 mr-1" /> Sign in</Link>
+            </Button>
+          )}
         </div>
       </header>
 
