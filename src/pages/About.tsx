@@ -22,7 +22,9 @@ const TECH_STACK = [
   { label: "Frontend", value: "React 18 · Vite · TypeScript · Tailwind · shadcn/ui" },
   { label: "Backend", value: "Lovable Cloud (Postgres, Auth, Storage, Edge Functions)" },
   { label: "AI", value: "Lovable AI Gateway — Gemini 2.5, GPT-5, image generation" },
-  { label: "Scraping", value: "Apify actors (TikTok, YouTube, Instagram) with 10-minute cache" },
+  { label: "Social scraping", value: "Apify actors (TikTok, YouTube, Instagram) with 10-minute cache" },
+  { label: "Web scraping", value: "Firecrawl — scrapes your company site at onboarding to infer brand context" },
+  { label: "News", value: "NewsAPI — pulls recent press for company context enrichment" },
   { label: "State", value: "TanStack Query · React Context (auth, remix cart)" },
   { label: "Auth", value: "Email + Google OAuth · RLS-protected tables · roles in dedicated table" },
 ];
