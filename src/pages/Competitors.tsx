@@ -14,6 +14,7 @@ import {
   Swords, RefreshCw, Sparkles, Newspaper, Wand2, Lightbulb, Globe, Building2, Plus, X,
   TrendingUp, Target, Zap, ArrowUpRight,
 } from "lucide-react";
+import { ACME_FOODS_CONTEXT, isAcmeFoods } from "@/lib/demoBrands";
 
 interface Competitor {
   name: string;
@@ -56,7 +57,10 @@ export default function Competitors() {
   const [manualOpen, setManualOpen] = useState(false);
   const [manualInput, setManualInput] = useState<string[]>([""]);
 
-  const ctx: any = profile?.company_context || {};
+  const rawCtx: any = profile?.company_context || {};
+  // Acme demo hydration — if user is "Acme Foods" and no live data yet, light up the page from the fixture.
+  const useAcmeFallback = isAcmeFoods(profile?.company_name, profile?.company_email) && !rawCtx?.competitors_detail;
+  const ctx: any = useAcmeFallback ? { ...ACME_FOODS_CONTEXT, ...rawCtx, competitors_detail: ACME_FOODS_CONTEXT.competitors_detail, brand: { ...ACME_FOODS_CONTEXT.brand, ...(rawCtx.brand || {}) } } : rawCtx;
   const detail: CompetitorsDetail | null = ctx.competitors_detail || null;
   const inferredNames: string[] = ctx?.brand?.competitors || [];
 
