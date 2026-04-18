@@ -11,6 +11,8 @@ interface Profile {
   onboarding_complete: boolean;
   avatar_url: string | null;
   company_email: string | null;
+  website_url: string | null;
+  company_context: any | null;
 }
 
 export const useProfile = () => {

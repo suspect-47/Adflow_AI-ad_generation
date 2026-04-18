@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useNavigate, Navigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useProfile } from "@/hooks/useProfile";
@@ -10,7 +10,7 @@ import { Card } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Camera, Loader2, Sparkles } from "lucide-react";
+import { Camera, Loader2, Sparkles, Check, Globe, Palette, Users, TrendingUp } from "lucide-react";
 import { z } from "zod";
 
 const INDUSTRIES = [
@@ -32,6 +32,13 @@ const profileSchema = z.object({
   industry: z.string().min(1, "Pick an industry"),
 });
 
+const ENRICH_STEPS = [
+  { key: "site", label: "Fetching your website", icon: Globe },
+  { key: "brand", label: "Extracting brand voice", icon: Palette },
+  { key: "audience", label: "Inferring target audience", icon: Users },
+  { key: "trends", label: "Pulling industry trends", icon: TrendingUp },
+];
+
 const Onboarding = () => {
   const { user, loading: authLoading } = useAuth();
   const { profile, loading: profileLoading, refetch } = useProfile();
@@ -44,6 +51,17 @@ const Onboarding = () => {
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [enriching, setEnriching] = useState(false);
+  const [stepIdx, setStepIdx] = useState(0);
+
+  // Animate the step pills while enriching
+  useEffect(() => {
+    if (!enriching) return;
+    const t = setInterval(() => {
+      setStepIdx((i) => Math.min(i + 1, ENRICH_STEPS.length - 1));
+    }, 1400);
+    return () => clearInterval(t);
+  }, [enriching]);
 
   if (authLoading || profileLoading) {
     return <div className="flex min-h-screen items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
@@ -82,6 +100,7 @@ const Onboarding = () => {
     }
     setSaving(true);
     try {
+      // 1. Save baseline profile
       const { error } = await supabase
         .from("profiles")
         .update({
@@ -93,15 +112,72 @@ const Onboarding = () => {
         })
         .eq("id", user.id);
       if (error) throw error;
+
+      // 2. Kick off enrichment with visible progress
+      setSaving(false);
+      setEnriching(true);
+      setStepIdx(0);
+
+      try {
+        await supabase.functions.invoke("enrich-company", {
+          body: {
+            company_name: companyName.trim(),
+            company_email: companyEmail.trim(),
+            industry,
+          },
+        });
+      } catch (e) {
+        console.error("Enrichment failed (non-blocking):", e);
+      }
+
       await refetch();
       toast.success("Profile complete! Welcome to AdFlow.");
       navigate("/trends");
     } catch (e: any) {
       toast.error(e.message || "Save failed");
-    } finally {
       setSaving(false);
+      setEnriching(false);
     }
   };
+
+  // ===== Enrichment loading screen =====
+  if (enriching) {
+    return (
+      <div className="min-h-screen bg-gradient-soft flex items-center justify-center p-4">
+        <Card className="w-full max-w-lg p-10 shadow-elegant text-center animate-fade-in">
+          <div className="w-16 h-16 mx-auto mb-6 rounded-2xl bg-gradient-primary flex items-center justify-center animate-pulse">
+            <Sparkles className="w-8 h-8 text-primary-foreground" />
+          </div>
+          <h2 className="text-2xl font-display font-bold mb-2">Analyzing your brand…</h2>
+          <p className="text-muted-foreground mb-8">
+            Setting up personalized trends and ad recommendations for {companyName}.
+          </p>
+          <div className="space-y-3 text-left">
+            {ENRICH_STEPS.map((step, i) => {
+              const Icon = step.icon;
+              const done = i < stepIdx;
+              const active = i === stepIdx;
+              return (
+                <div
+                  key={step.key}
+                  className={`flex items-center gap-3 p-3 rounded-lg border transition-all ${
+                    active ? "border-primary bg-primary/5" : done ? "border-border bg-muted/30" : "border-border opacity-50"
+                  }`}
+                >
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
+                    done ? "bg-primary text-primary-foreground" : active ? "bg-primary/20 text-primary" : "bg-muted text-muted-foreground"
+                  }`}>
+                    {done ? <Check className="w-4 h-4" /> : active ? <Loader2 className="w-4 h-4 animate-spin" /> : <Icon className="w-4 h-4" />}
+                  </div>
+                  <span className={`text-sm ${active ? "font-medium" : ""}`}>{step.label}</span>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-soft flex items-center justify-center p-4 py-12">
@@ -136,7 +212,7 @@ const Onboarding = () => {
               </div>
             </button>
             <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleAvatarUpload} />
-            <p className="text-xs text-muted-foreground mt-2">Click to upload a logo</p>
+            <p className="text-xs text-muted-foreground mt-2">Click to upload a logo (or we'll auto-fetch one)</p>
           </div>
 
           <div className="space-y-4">
@@ -147,6 +223,7 @@ const Onboarding = () => {
             <div className="space-y-2">
               <Label>Official company email</Label>
               <Input type="email" value={companyEmail} onChange={(e) => setCompanyEmail(e.target.value)} placeholder="hello@acme.com" />
+              <p className="text-xs text-muted-foreground">We use your domain to auto-fetch your logo and brand info.</p>
             </div>
             <div className="space-y-2">
               <Label>Industry</Label>

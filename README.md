@@ -54,6 +54,8 @@ All tables live in the `public` schema. Row-Level Security is **enabled on every
 One row per auth user. Created automatically by the `handle_new_user()` trigger.
 - `id uuid` (= `auth.users.id`)
 - `company_name`, `company_email`, `industry` (enum), `avatar_url`
+- `website_url text` — derived from the company email domain during onboarding
+- `company_context jsonb` — auto-enriched brand data (see §6 Onboarding enrichment)
 - `onboarding_complete bool`
 - RLS: user can `SELECT/INSERT/UPDATE` only their own row.
 
@@ -124,18 +126,31 @@ All functions live under `supabase/functions/<name>/index.ts` and are auto-deplo
 - If `NEWS_API_KEY` is set → live results from NewsAPI.org filtered by industry query.
 - Otherwise falls back to a curated mock list per industry. Used by the dashboard for "what's happening in your space."
 
+### 4.5 `enrich-company` — onboarding brand enrichment
+- **POST** `/functions/v1/enrich-company`
+- Body: `{ company_name, company_email, industry }`
+- Pipeline (all best-effort, never blocks signup):
+  1. **Domain** derived from email (skips free providers like gmail/yahoo).
+  2. **Logo** auto-fetched from Clearbit Logo API (`https://logo.clearbit.com/<domain>`) — no key needed.
+  3. **Website scrape** via Firecrawl (if `FIRECRAWL_API_KEY` is set) — markdown of the homepage.
+  4. **Brand inference** via Lovable AI Gateway (`gemini-2.5-flash`) using a strict tool-call schema → returns tagline, description, brand tone, product categories, target audience (persona / age / interests), 3–5 competitors, 5–10 hashtags.
+  5. **Company news** via NewsAPI scoped to the company name (5 most recent articles).
+- Persists everything to `profiles.company_context jsonb` and sets `profiles.website_url`.
+- Fires `scrape-trends` for the user's industry in the background to pre-warm the feed.
+
 ---
 
 ## 5. Secrets (server-side only)
 
 Stored in Supabase, injected into edge functions as env vars. **Never shipped to the browser.**
 
-| Secret              | Used by                     | Purpose                                  |
-|---------------------|-----------------------------|------------------------------------------|
-| `LOVABLE_API_KEY`   | `ad-chat`, `ad-generate`    | Auth to Lovable AI Gateway               |
-| `APIFY_TOKEN`       | `scrape-trends`             | Run Apify actors                         |
-| `NEWS_API_KEY`      | `industry-news` (optional)  | Live headlines from NewsAPI.org          |
-| `SUPABASE_*`        | All functions               | Auto-injected by the platform            |
+| Secret              | Used by                                   | Purpose                                  |
+|---------------------|-------------------------------------------|------------------------------------------|
+| `LOVABLE_API_KEY`   | `ad-chat`, `ad-generate`, `enrich-company`| Auth to Lovable AI Gateway               |
+| `APIFY_TOKEN`       | `scrape-trends`                           | Run Apify actors                         |
+| `NEWS_API_KEY`      | `industry-news`, `enrich-company`         | Live headlines from NewsAPI.org          |
+| `FIRECRAWL_API_KEY` | `enrich-company` (optional)               | Scrape company homepage during onboarding|
+| `SUPABASE_*`        | All functions                             | Auto-injected by the platform            |
 
 ---
 
