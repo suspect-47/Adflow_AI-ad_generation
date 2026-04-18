@@ -9,6 +9,7 @@ import Auth from "./pages/Auth";
 import Onboarding from "./pages/Onboarding";
 import Trends from "./pages/Trends";
 import GenerateAd from "./pages/GenerateAd";
+import MyAds from "./pages/MyAds";
 import NotFound from "./pages/NotFound";
 import Feed from "./pages/Feed";
 
@@ -28,6 +29,7 @@ const App = () => (
             <Route path="/onboarding" element={<Onboarding />} />
             <Route path="/trends" element={<ProtectedRoute><Trends /></ProtectedRoute>} />
             <Route path="/ads" element={<ProtectedRoute><GenerateAd /></ProtectedRoute>} />
+            <Route path="/my-ads" element={<ProtectedRoute><MyAds /></ProtectedRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </AuthProvider>
