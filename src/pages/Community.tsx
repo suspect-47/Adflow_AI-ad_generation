@@ -219,6 +219,22 @@ const Community = () => {
                       <span className="text-muted-foreground truncate">@{post.author_handle}</span>
                       <span className="text-muted-foreground">·</span>
                       <span className="text-muted-foreground">{timeAgo(post.created_at)}</span>
+                      <div className="ml-auto" onClick={(e) => e.stopPropagation()}>
+                        <Checkbox
+                          checked={has(`ad-${post.id}`)}
+                          onCheckedChange={() =>
+                            toggle({
+                              kind: "ad",
+                              id: `ad-${post.id}`,
+                              title: post.headline ?? "Ad",
+                              thumbnail: post.image_url,
+                              body: post.body,
+                              cta: post.cta,
+                            })
+                          }
+                          aria-label="Select for batch remix"
+                        />
+                      </div>
                     </div>
 
                     {/* Content */}
@@ -274,6 +290,12 @@ const Community = () => {
                         hoverColor="hover:text-primary hover:bg-primary/10"
                         onClick={(e) => { e.stopPropagation(); share(post); }}
                       />
+                      <button
+                        onClick={(e) => { e.stopPropagation(); remixPost(post); }}
+                        className="ml-auto inline-flex items-center gap-1 px-3 h-8 rounded-full bg-gradient-primary text-primary-foreground text-xs font-semibold shadow-glow hover:opacity-90 transition-opacity"
+                      >
+                        <Wand2 className="w-3.5 h-3.5" /> Remix
+                      </button>
                     </div>
                   </div>
                 </div>
