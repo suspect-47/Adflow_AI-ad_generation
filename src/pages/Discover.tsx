@@ -194,10 +194,13 @@ const Discover = () => {
       <div className="max-w-2xl mx-auto border-x border-border min-h-screen pb-24">
         {/* Sticky header */}
         <div className="sticky top-16 z-10 bg-card/80 backdrop-blur-xl border-b border-border">
-          <div className="p-4 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Compass className="w-5 h-5 text-primary" />
-              <h1 className="text-xl font-display font-bold">Discover</h1>
+          <div className="p-4 flex items-start justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <Compass className="w-5 h-5 text-primary" />
+                <h1 className="text-xl font-display font-bold">Discover</h1>
+              </div>
+              <p className="text-xs text-muted-foreground mt-0.5 ml-7">Every scraped trend, ranked for you. Tap Remix to turn one into an ad.</p>
             </div>
             <Button
               variant="ghost"
