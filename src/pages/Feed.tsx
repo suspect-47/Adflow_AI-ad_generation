@@ -213,12 +213,15 @@ const Feed = () => {
 
   return (
     <div className="fixed inset-0 bg-foreground overflow-hidden">
-      <header className="absolute top-0 left-0 right-0 z-30 flex items-center justify-between px-4 py-3 bg-gradient-to-b from-foreground/80 to-transparent pointer-events-none">
-        <Link to="/" className="pointer-events-auto flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-gradient-primary flex items-center justify-center shadow-glow">
-            <Sparkles className="w-4 h-4 text-primary-foreground" />
+      <header className="absolute top-0 left-0 right-0 z-40 flex items-center justify-between px-4 py-3 bg-gradient-to-b from-foreground/90 via-foreground/50 to-transparent pointer-events-none">
+        <Link
+          to="/"
+          className="pointer-events-auto flex items-center gap-2 px-2.5 py-1.5 rounded-full bg-foreground/40 hover:bg-foreground/60 backdrop-blur-md transition-colors"
+        >
+          <div className="w-7 h-7 rounded-lg bg-gradient-primary flex items-center justify-center shadow-glow">
+            <Sparkles className="w-3.5 h-3.5 text-primary-foreground" />
           </div>
-          <span className="text-primary-foreground font-display font-bold text-lg">AdFlow</span>
+          <span className="text-primary-foreground font-display font-bold text-base">AdFlow</span>
         </Link>
         <Button asChild size="sm" variant="secondary" className="pointer-events-auto">
           <Link to="/auth"><LogIn className="w-3.5 h-3.5 mr-1" /> Sign in</Link>
