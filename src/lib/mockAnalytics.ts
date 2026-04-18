@@ -100,7 +100,7 @@ export const computeKpis = (series: SeriesPoint[]): KpiBlock => {
     spendSaved,
     deltaViews: pct(sum(curr, "views"), sum(prev, "views")),
     deltaEngagement: pct(sum(curr, "engagement"), sum(prev, "engagement")),
-    deltaCtr: Number((Math.random() > 0.4 ? 1 : -1) * (1 + Math.random() * 6).toFixed(1)),
+    deltaCtr: Number(((Math.random() > 0.4 ? 1 : -1) * (1 + Math.random() * 6)).toFixed(1)),
     deltaSpend: 12.4,
   };
 };
