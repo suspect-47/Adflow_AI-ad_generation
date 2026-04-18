@@ -43,15 +43,27 @@ const Trends = () => {
   const [news, setNews] = useState<NewsItem[]>([]);
   const [loadingNews, setLoadingNews] = useState(true);
 
-  const loadTrends = async () => {
-    setLoadingTrends(true);
+  const [allCached, setAllCached] = useState(false);
+  const [cachedAgeSec, setCachedAgeSec] = useState<number | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const loadTrends = async (force = false) => {
+    if (force) setRefreshing(true);
+    else setLoadingTrends(true);
     setHashtagFilter(null);
-    const { trends: nextTrends, scrapedHashtags: nextScraped, source, platforms } = await getTrends(profile?.industry ?? null);
+    const { trends: nextTrends, scrapedHashtags: nextScraped, source, platforms, allCached: cached } = await getTrends(profile?.industry ?? null, force);
     setTrends(nextTrends);
     setScrapedHashtags(nextScraped);
     setTrendsSource(source);
     setPlatformStatuses(platforms);
+    setAllCached(cached);
+    const ages = platforms
+      .filter((p) => p.cached && typeof p.cachedAgeSec === "number")
+      .map((p) => p.cachedAgeSec as number);
+    setCachedAgeSec(ages.length > 0 ? Math.max(...ages) : null);
     setLoadingTrends(false);
+    setRefreshing(false);
+    if (force) toast.success("Refreshed from Apify");
   };
 
   const loadNews = async () => {
