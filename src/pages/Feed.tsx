@@ -89,14 +89,23 @@ const Feed = () => {
           trendRaw: t,
         }));
 
-      // Interleave ads and trends so first impressions feel fresh
-      const interleaved: FeedItem[] = [];
-      const maxLen = Math.max(ads.length, trends.length);
-      for (let i = 0; i < maxLen; i++) {
-        if (i < ads.length) interleaved.push(ads[i]);
-        if (i < trends.length) interleaved.push(trends[i]);
+      // Shuffle so the feed feels fresh on every visit (Fisher–Yates on the merged pool)
+      const pool: FeedItem[] = [...ads, ...trends];
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
       }
-      setItems(interleaved);
+      // Light de-clumping: avoid 3 of the same kind in a row
+      const shuffled: FeedItem[] = [];
+      const remaining = [...pool];
+      while (remaining.length) {
+        const lastTwo = shuffled.slice(-2);
+        const sameKindStreak = lastTwo.length === 2 && lastTwo[0].kind === lastTwo[1].kind ? lastTwo[0].kind : null;
+        let pickIdx = remaining.findIndex((it) => it.kind !== sameKindStreak);
+        if (pickIdx === -1) pickIdx = 0;
+        shuffled.push(remaining.splice(pickIdx, 1)[0]);
+      }
+      setItems(shuffled);
       setLoading(false);
     })();
   }, []);
