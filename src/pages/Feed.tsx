@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Heart, Share2, Sparkles, ArrowDown, LogIn, Loader2, MessageCircle, Wand2 } from "lucide-react";
+import { Heart, Share2, Sparkles, ArrowDown, LogIn, Loader2, MessageCircle, Wand2, Volume2, VolumeX, Play, ExternalLink } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
@@ -33,8 +33,12 @@ const Feed = () => {
   const [liked, setLiked] = useState<Record<string, boolean>>({});
   const [bursts, setBursts] = useState<Record<string, HeartBurst[]>>({});
   const [hintVisible, setHintVisible] = useState(true);
+  const [muted, setMuted] = useState(true);
+  const [paused, setPaused] = useState(false);
+  const [videoErrored, setVideoErrored] = useState<Record<string, boolean>>({});
   const containerRef = useRef<HTMLDivElement>(null);
   const lastTapRef = useRef<{ id: string; t: number } | null>(null);
+  const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
 
   useEffect(() => {
     (async () => {
@@ -105,6 +109,7 @@ const Feed = () => {
           if (e.isIntersecting && e.intersectionRatio > 0.6) {
             const idx = Number((e.target as HTMLElement).dataset.idx);
             setActiveIdx(idx);
+            setPaused(false); // resume autoplay on the new active slide
             if (idx > 0) setHintVisible(false);
           }
         });
@@ -145,6 +150,19 @@ const Feed = () => {
     if (isLiked && x !== undefined && y !== undefined) burstHeart(item.id, x, y);
   };
 
+  const togglePlay = () => {
+    setPaused((p) => {
+      const next = !p;
+      const item = items[activeIdx];
+      const vid = item ? videoRefs.current[item.id] : null;
+      if (vid) {
+        if (next) vid.pause();
+        else vid.play().catch(() => {});
+      }
+      return next;
+    });
+  };
+
   const handleSlideTap = (item: FeedItem, e: React.MouseEvent) => {
     const now = Date.now();
     const last = lastTapRef.current;
@@ -158,6 +176,14 @@ const Feed = () => {
       lastTapRef.current = null;
     } else {
       lastTapRef.current = { id: item.id, t: now };
+      // Single-tap on a video slide → toggle play/pause after the double-tap window
+      if (item.video_url && !videoErrored[item.id]) {
+        setTimeout(() => {
+          if (lastTapRef.current?.id === item.id && lastTapRef.current?.t === now) {
+            togglePlay();
+          }
+        }, 280);
+      }
     }
   };
 
@@ -223,9 +249,31 @@ const Feed = () => {
           </div>
           <span className="text-primary-foreground font-display font-bold text-base">AdFlow</span>
         </Link>
-        <Button asChild size="sm" variant="secondary" className="pointer-events-auto">
-          <Link to="/auth"><LogIn className="w-3.5 h-3.5 mr-1" /> Sign in</Link>
-        </Button>
+        <div className="flex items-center gap-2 pointer-events-auto">
+          <button
+            onClick={() => {
+              setMuted((m) => {
+                const next = !m;
+                const item = items[activeIdx];
+                const vid = item ? videoRefs.current[item.id] : null;
+                if (vid) {
+                  vid.muted = next;
+                  if (!next) vid.play().catch(() => {});
+                }
+                if (!next) toast.success("Sound on 🔊");
+                return next;
+              });
+            }}
+            className="w-9 h-9 rounded-full bg-foreground/40 hover:bg-foreground/60 backdrop-blur-md flex items-center justify-center text-primary-foreground transition-colors"
+            aria-label={muted ? "Unmute" : "Mute"}
+            title={muted ? "Tap to unmute" : "Mute"}
+          >
+            {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+          </button>
+          <Button asChild size="sm" variant="secondary">
+            <Link to="/auth"><LogIn className="w-3.5 h-3.5 mr-1" /> Sign in</Link>
+          </Button>
+        </div>
       </header>
 
       {/* Progress dots */}
@@ -255,21 +303,24 @@ const Feed = () => {
             className="h-screen w-full snap-start relative flex items-center justify-center select-none"
             onClick={(e) => handleSlideTap(item, e)}
           >
-            {item.video_url ? (
+            {item.video_url && !videoErrored[item.id] ? (
               <video
+                key={item.id}
                 src={item.video_url}
                 poster={item.image_url ?? undefined}
                 className="absolute inset-0 w-full h-full object-cover"
-                muted
+                muted={muted}
                 loop
                 playsInline
                 preload="metadata"
-                autoPlay={idx === activeIdx}
+                crossOrigin="anonymous"
                 ref={(el) => {
+                  videoRefs.current[item.id] = el;
                   if (!el) return;
-                  if (idx === activeIdx) el.play().catch(() => {});
-                  else { el.pause(); el.currentTime = 0; }
+                  if (idx === activeIdx && !paused) el.play().catch(() => {});
+                  else { el.pause(); }
                 }}
+                onError={() => setVideoErrored((p) => ({ ...p, [item.id]: true }))}
               />
             ) : item.image_url ? (
               <img
@@ -281,6 +332,15 @@ const Feed = () => {
               />
             ) : (
               <div className="absolute inset-0 bg-gradient-canvas" />
+            )}
+
+            {/* Pause indicator when active video is paused */}
+            {item.video_url && !videoErrored[item.id] && idx === activeIdx && paused && (
+              <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
+                <div className="w-20 h-20 rounded-full bg-foreground/50 backdrop-blur-md flex items-center justify-center animate-scale-in">
+                  <Play className="w-10 h-10 text-primary-foreground fill-primary-foreground ml-1" />
+                </div>
+              </div>
             )}
 
             <div className="absolute inset-0 bg-gradient-to-t from-foreground via-foreground/40 to-transparent" />
@@ -319,15 +379,37 @@ const Feed = () => {
                 </p>
               )}
               {item.cta && (
-                <div className="pointer-events-auto" onClick={(e) => e.stopPropagation()}>
+                <div className="pointer-events-auto flex flex-wrap items-center gap-2" onClick={(e) => e.stopPropagation()}>
                   {item.kind === "trend" ? (
-                    <Button
-                      size="lg"
-                      onClick={() => useTrend(item)}
-                      className="mt-3 bg-gradient-primary text-primary-foreground border-0 shadow-glow"
-                    >
-                      <Wand2 className="w-4 h-4 mr-1.5" /> {item.cta}
-                    </Button>
+                    <>
+                      <Button
+                        size="lg"
+                        onClick={() => useTrend(item)}
+                        className="mt-3 bg-gradient-primary text-primary-foreground border-0 shadow-glow"
+                      >
+                        <Wand2 className="w-4 h-4 mr-1.5" /> {item.cta}
+                      </Button>
+                      {(() => {
+                        const tiktokUrl =
+                          item.trendRaw?.raw_payload?.webVideoUrl ||
+                          item.trendRaw?.raw_payload?.url ||
+                          (item.trendRaw?.raw_payload?.id && item.creator
+                            ? `https://www.tiktok.com/@${item.creator}/video/${item.trendRaw.raw_payload.id}`
+                            : null);
+                        return tiktokUrl ? (
+                          <Button
+                            asChild
+                            size="lg"
+                            variant="secondary"
+                            className="mt-3 bg-primary-foreground/90 text-foreground hover:bg-primary-foreground"
+                          >
+                            <a href={tiktokUrl} target="_blank" rel="noopener noreferrer">
+                              <ExternalLink className="w-4 h-4 mr-1.5" /> Watch on {item.platform}
+                            </a>
+                          </Button>
+                        ) : null;
+                      })()}
+                    </>
                   ) : (
                     <Button
                       size="lg"
