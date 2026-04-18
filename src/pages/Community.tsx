@@ -136,9 +136,12 @@ const Community = () => {
       <div className="max-w-2xl mx-auto border-x border-border min-h-screen">
         {/* Sticky header with tabs */}
         <div className="sticky top-16 z-10 bg-card/80 backdrop-blur-xl border-b border-border">
-          <div className="p-4 flex items-center justify-between">
-            <h1 className="text-xl font-display font-bold">Community</h1>
-            <Badge variant="secondary" className="gap-1">
+          <div className="p-4 flex items-start justify-between gap-3">
+            <div>
+              <h1 className="text-xl font-display font-bold">Community</h1>
+              <p className="text-xs text-muted-foreground mt-0.5">See what other marketers are shipping — like, remix, and share.</p>
+            </div>
+            <Badge variant="secondary" className="gap-1 shrink-0">
               <Sparkles className="w-3 h-3" /> {posts.length} posts
             </Badge>
           </div>
