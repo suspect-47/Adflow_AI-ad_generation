@@ -362,7 +362,7 @@ async function runTikTok(token: string, industry: string, diag: Diagnostic[]): P
   const tags = await discoverTikTok(token, industry, diag);
   const res = await apifyRunDataset(token, actor, {
     hashtags: tags,
-    resultsPerPage: 5,
+    resultsPerPage: 8,
     shouldDownloadCovers: false,
     shouldDownloadSlideshowImages: false,
     shouldDownloadSubtitles: false,
@@ -383,7 +383,7 @@ async function runYouTube(token: string, industry: string, diag: Diagnostic[]): 
   const res = await apifyRunDataset(token, actor, {
     searchQueries: tags,
     maxResults: 0,
-    maxResultsShorts: 1,
+    maxResultsShorts: 3,
     maxResultStreams: 0,
     startUrls: [],
   }, WAIT_SEC);
@@ -402,7 +402,7 @@ async function runInstagram(token: string, industry: string, diag: Diagnostic[])
   const res = await apifyRunDataset(token, actor, {
     hashtags: tags,
     resultsType: "reels",
-    resultsLimit: 1,
+    resultsLimit: 4,
   }, WAIT_SEC);
   diag.push({ phase: "videos", actor, status: res.status, error: res.error });
   const trends: TrendDto[] = [];
