@@ -23,18 +23,20 @@ export const AppLayout = ({ children }: { children: ReactNode }) => {
             <SidebarTrigger />
             <Link
               to="/"
-              className="hidden md:flex items-center text-sm gap-2 hover:opacity-90 transition-opacity"
+              className="flex items-center text-sm gap-2 hover:opacity-90 transition-opacity"
             >
-              <Sparkles className="w-3.5 h-3.5 text-primary" />
-              <span className="text-muted-foreground">AdFlow</span>
+              <Sparkles className="w-4 h-4 text-primary" />
+              <span className="font-bold text-base bg-gradient-primary bg-clip-text text-transparent">
+                AdFlow
+              </span>
               {groupLabel && (
                 <>
-                  <span className="text-muted-foreground/50">/</span>
-                  <span className="text-muted-foreground">{groupLabel}</span>
+                  <span className="hidden md:inline text-muted-foreground/50">/</span>
+                  <span className="hidden md:inline text-muted-foreground">{groupLabel}</span>
                 </>
               )}
-              <span className="text-muted-foreground/50">/</span>
-              <span className="font-semibold bg-gradient-primary bg-clip-text text-transparent">
+              <span className="hidden md:inline text-muted-foreground/50">/</span>
+              <span className="hidden md:inline font-semibold text-foreground">
                 {pageTitle}
               </span>
             </Link>
