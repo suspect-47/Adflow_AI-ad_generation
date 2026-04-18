@@ -236,9 +236,9 @@ const Trends = () => {
             ) : null}
 
             {loadingTrends ? (
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-3 gap-4">
                 {Array.from({ length: 6 }).map((_, i) => (
-                  <div key={i} className="aspect-[3/4] rounded-2xl shimmer" />
+                  <div key={i} className="aspect-[9/16] rounded-2xl shimmer" />
                 ))}
               </div>
             ) : displayed.length === 0 ? (
@@ -248,13 +248,13 @@ const Trends = () => {
                   : "No trends match this filter. Try another hashtag or platform."}
               </Card>
             ) : (
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-3 gap-4">
                 {displayed.map((t) => (
                   <Card
                     key={t.id}
                     className="group overflow-hidden border-border/50 hover:shadow-elegant transition-all hover:-translate-y-1"
                   >
-                    <div className="relative aspect-[3/4] overflow-hidden bg-foreground">
+                    <div className="relative aspect-[9/16] overflow-hidden bg-foreground">
                       <TrendCardMedia trend={t} />
                       <Badge className="absolute top-3 left-3 bg-background/90 text-foreground border-0 z-10 pointer-events-none">
                         <Play className="w-3 h-3 mr-1" /> {t.platform}
