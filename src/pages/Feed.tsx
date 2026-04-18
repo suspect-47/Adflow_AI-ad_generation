@@ -28,6 +28,7 @@ interface HeartBurst { id: number; x: number; y: number; }
 
 const Feed = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [items, setItems] = useState<FeedItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeIdx, setActiveIdx] = useState(0);
