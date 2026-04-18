@@ -26,7 +26,7 @@ export const AppLayout = ({ children }: { children: ReactNode }) => {
               className="flex items-center text-sm gap-2 hover:opacity-90 transition-opacity"
             >
               <Sparkles className="w-4 h-4 text-primary" />
-              <span className="font-bold text-base bg-gradient-primary bg-clip-text text-transparent">
+              <span className="font-bold text-base text-foreground">
                 AdFlow
               </span>
               {groupLabel && (
