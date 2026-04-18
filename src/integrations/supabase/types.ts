@@ -51,6 +51,8 @@ export type Database = {
           id: string
           image_prompt: string | null
           image_url: string | null
+          is_public: boolean
+          like_count: number
           user_id: string
         }
         Insert: {
@@ -62,6 +64,8 @@ export type Database = {
           id?: string
           image_prompt?: string | null
           image_url?: string | null
+          is_public?: boolean
+          like_count?: number
           user_id: string
         }
         Update: {
@@ -73,6 +77,8 @@ export type Database = {
           id?: string
           image_prompt?: string | null
           image_url?: string | null
+          is_public?: boolean
+          like_count?: number
           user_id?: string
         }
         Relationships: []
