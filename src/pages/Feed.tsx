@@ -199,7 +199,12 @@ const Feed = () => {
         views: item.trendRaw.views ?? 0,
       }));
     }
-    navigate("/auth");
+    if (user) {
+      toast.success(`Remixing "${item.headline ?? "trend"}"...`);
+      navigate("/ads");
+    } else {
+      navigate("/auth");
+    }
   };
 
   const share = async (item: FeedItem) => {
