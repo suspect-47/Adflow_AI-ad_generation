@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Loader2, Trash2, Wand2, Globe, Lock, Heart, ImageOff } from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
+import { celebratePublish } from "@/components/PublishCelebration";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
@@ -57,7 +58,17 @@ const MyAds = () => {
       setAds((p) => p.map((a) => a.id === ad.id ? { ...a, is_public: !next } : a));
       return;
     }
-    toast.success(next ? "Published to public feed" : "Unpublished");
+    if (next) {
+      celebratePublish();
+      toast.success("Live on the feed 🎉", {
+        action: {
+          label: "View",
+          onClick: () => window.open("/feed", "_blank"),
+        },
+      });
+    } else {
+      toast.success("Unpublished");
+    }
   };
 
   const removeAd = async (id: string) => {

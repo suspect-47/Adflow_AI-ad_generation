@@ -1,10 +1,10 @@
 // TikTok-style vertical swipeable feed — public landing experience.
-// Shows published ads first, then falls back to scraped trends so the feed is always populated.
+// Bigger cards, action rail, heart burst on like, progress dots, scroll hint.
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Heart, Share2, Sparkles, ArrowUp, ArrowDown, LogIn, Loader2, ExternalLink } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Heart, Share2, Sparkles, ArrowDown, LogIn, Loader2, MessageCircle, Wand2 } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
 interface FeedItem {
@@ -16,21 +16,28 @@ interface FeedItem {
   image_url: string | null;
   video_url?: string | null;
   like_count: number;
+  comment_count?: number;
   creator?: string | null;
   platform?: string | null;
   hashtags?: string[] | null;
+  trendRaw?: any;
 }
 
+interface HeartBurst { id: number; x: number; y: number; }
+
 const Feed = () => {
+  const navigate = useNavigate();
   const [items, setItems] = useState<FeedItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeIdx, setActiveIdx] = useState(0);
   const [liked, setLiked] = useState<Record<string, boolean>>({});
+  const [bursts, setBursts] = useState<Record<string, HeartBurst[]>>({});
+  const [hintVisible, setHintVisible] = useState(true);
   const containerRef = useRef<HTMLDivElement>(null);
+  const lastTapRef = useRef<{ id: string; t: number } | null>(null);
 
   useEffect(() => {
     (async () => {
-      // Fetch published ads + scraped trends in parallel
       const [adsRes, trendsRes] = await Promise.all([
         supabase
           .from("generated_ads")
@@ -40,7 +47,7 @@ const Feed = () => {
           .limit(20),
         supabase
           .from("trends")
-          .select("id, title, description, thumbnail_url, video_url, likes, creator, platform, hashtags, engagement_rate")
+          .select("id, title, description, thumbnail_url, video_url, likes, comments, creator, platform, hashtags, engagement_rate, raw_payload")
           .order("engagement_rate", { ascending: false })
           .limit(40),
       ]);
@@ -59,23 +66,31 @@ const Feed = () => {
       }));
 
       const trends: FeedItem[] = (trendsRes.data ?? [])
-        .filter((t) => t.thumbnail_url) // only items with media
+        .filter((t) => t.thumbnail_url)
         .map((t) => ({
           id: `trend-${t.id}`,
           kind: "trend",
           headline: t.title,
           body: t.description ?? (t.hashtags?.slice(0, 5).join(" ") ?? null),
-          cta: "Use in Ad",
+          cta: "Use this trend",
           image_url: t.thumbnail_url,
           video_url: t.video_url,
           like_count: Number(t.likes ?? 0),
+          comment_count: Number(t.comments ?? 0),
           creator: t.creator,
           platform: t.platform,
           hashtags: t.hashtags,
+          trendRaw: t,
         }));
 
-      // Interleave: published ads first, then trends
-      setItems([...ads, ...trends]);
+      // Interleave ads and trends so first impressions feel fresh
+      const interleaved: FeedItem[] = [];
+      const maxLen = Math.max(ads.length, trends.length);
+      for (let i = 0; i < maxLen; i++) {
+        if (i < ads.length) interleaved.push(ads[i]);
+        if (i < trends.length) interleaved.push(trends[i]);
+      }
+      setItems(interleaved);
       setLoading(false);
     })();
   }, []);
@@ -90,6 +105,7 @@ const Feed = () => {
           if (e.isIntersecting && e.intersectionRatio > 0.6) {
             const idx = Number((e.target as HTMLElement).dataset.idx);
             setActiveIdx(idx);
+            if (idx > 0) setHintVisible(false);
           }
         });
       },
@@ -110,16 +126,52 @@ const Feed = () => {
 
   const goTo = (idx: number) => {
     const next = Math.max(0, Math.min(items.length - 1, idx));
-    const root = containerRef.current;
-    if (!root) return;
-    const slide = root.querySelector<HTMLElement>(`[data-idx="${next}"]`);
+    const slide = containerRef.current?.querySelector<HTMLElement>(`[data-idx="${next}"]`);
     slide?.scrollIntoView({ behavior: "smooth" });
   };
 
-  const toggleLike = (item: FeedItem) => {
+  const burstHeart = (itemId: string, x: number, y: number) => {
+    const b = { id: Date.now() + Math.random(), x, y };
+    setBursts((p) => ({ ...p, [itemId]: [...(p[itemId] ?? []), b] }));
+    setTimeout(() => {
+      setBursts((p) => ({ ...p, [itemId]: (p[itemId] ?? []).filter((x) => x.id !== b.id) }));
+    }, 900);
+  };
+
+  const toggleLike = (item: FeedItem, x?: number, y?: number) => {
     const isLiked = !liked[item.id];
     setLiked((p) => ({ ...p, [item.id]: isLiked }));
     setItems((p) => p.map((a) => a.id === item.id ? { ...a, like_count: a.like_count + (isLiked ? 1 : -1) } : a));
+    if (isLiked && x !== undefined && y !== undefined) burstHeart(item.id, x, y);
+  };
+
+  const handleSlideTap = (item: FeedItem, e: React.MouseEvent) => {
+    const now = Date.now();
+    const last = lastTapRef.current;
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    if (last && last.id === item.id && now - last.t < 350) {
+      // Double-tap: force-like + burst
+      if (!liked[item.id]) toggleLike(item, x, y);
+      else burstHeart(item.id, x, y);
+      lastTapRef.current = null;
+    } else {
+      lastTapRef.current = { id: item.id, t: now };
+    }
+  };
+
+  const useTrend = (item: FeedItem) => {
+    if (item.trendRaw) {
+      sessionStorage.setItem("adflow_trend", JSON.stringify({
+        id: item.trendRaw.id,
+        title: item.trendRaw.title,
+        platform: item.trendRaw.platform,
+        thumbnail: item.trendRaw.thumbnail_url,
+        views: item.trendRaw.views ?? 0,
+      }));
+    }
+    navigate("/auth");
   };
 
   const share = async (item: FeedItem) => {
@@ -163,7 +215,7 @@ const Feed = () => {
     <div className="fixed inset-0 bg-foreground overflow-hidden">
       <header className="absolute top-0 left-0 right-0 z-30 flex items-center justify-between px-4 py-3 bg-gradient-to-b from-foreground/80 to-transparent pointer-events-none">
         <Link to="/" className="pointer-events-auto flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-gradient-primary flex items-center justify-center">
+          <div className="w-8 h-8 rounded-lg bg-gradient-primary flex items-center justify-center shadow-glow">
             <Sparkles className="w-4 h-4 text-primary-foreground" />
           </div>
           <span className="text-primary-foreground font-display font-bold text-lg">AdFlow</span>
@@ -172,6 +224,20 @@ const Feed = () => {
           <Link to="/auth"><LogIn className="w-3.5 h-3.5 mr-1" /> Sign in</Link>
         </Button>
       </header>
+
+      {/* Progress dots */}
+      <div className="hidden sm:flex absolute right-2 top-1/2 -translate-y-1/2 z-20 flex-col gap-1.5 max-h-[60vh] overflow-hidden">
+        {items.slice(0, 12).map((_, i) => (
+          <button
+            key={i}
+            onClick={() => goTo(i)}
+            className={`w-1 rounded-full transition-all ${
+              i === activeIdx ? "h-6 bg-primary-foreground" : "h-1.5 bg-primary-foreground/40 hover:bg-primary-foreground/70"
+            }`}
+            aria-label={`Go to slide ${i + 1}`}
+          />
+        ))}
+      </div>
 
       <div
         ref={containerRef}
@@ -183,7 +249,8 @@ const Feed = () => {
             data-slide
             data-idx={idx}
             id={item.id}
-            className="h-screen w-full snap-start relative flex items-center justify-center"
+            className="h-screen w-full snap-start relative flex items-center justify-center select-none"
+            onClick={(e) => handleSlideTap(item, e)}
           >
             {item.video_url ? (
               <video
@@ -213,23 +280,33 @@ const Feed = () => {
               <div className="absolute inset-0 bg-gradient-canvas" />
             )}
 
-            <div className="absolute inset-0 bg-gradient-to-t from-foreground via-foreground/40 to-foreground/10" />
+            <div className="absolute inset-0 bg-gradient-to-t from-foreground via-foreground/40 to-transparent" />
+
+            {/* Heart bursts */}
+            {(bursts[item.id] ?? []).map((b) => (
+              <Heart
+                key={b.id}
+                className="absolute w-24 h-24 text-destructive fill-destructive pointer-events-none animate-heart-pop"
+                style={{ left: b.x - 48, top: b.y - 48 }}
+              />
+            ))}
 
             {/* Top-left badge */}
             <div className="absolute top-16 left-4 z-10 flex items-center gap-2">
               <span className={`px-2.5 py-1 rounded-full text-xs font-semibold backdrop-blur-md ${
                 item.kind === "ad"
-                  ? "bg-gradient-primary text-primary-foreground"
+                  ? "bg-gradient-primary text-primary-foreground shadow-glow"
                   : "bg-foreground/40 text-primary-foreground"
               }`}>
-                {item.kind === "ad" ? "✨ Published Ad" : `🔥 ${item.platform ?? "Trend"}`}
+                {item.kind === "ad" ? "✨ Brand Ad" : `🔥 Trending Now`}
               </span>
               {item.creator && (
                 <span className="text-primary-foreground/80 text-xs font-medium drop-shadow">@{item.creator}</span>
               )}
             </div>
 
-            <div className="absolute bottom-0 left-0 right-20 p-6 sm:p-10 text-primary-foreground space-y-3 max-w-2xl">
+            {/* Bottom content */}
+            <div className="absolute bottom-0 left-0 right-20 sm:right-24 p-6 sm:p-10 text-primary-foreground space-y-3 max-w-2xl pointer-events-none">
               <h2 className="text-2xl sm:text-4xl font-display font-bold leading-tight drop-shadow-lg line-clamp-3">
                 {item.headline ?? "Untitled"}
               </h2>
@@ -239,35 +316,57 @@ const Feed = () => {
                 </p>
               )}
               {item.cta && (
-                <Button
-                  asChild={item.kind === "trend"}
-                  size="lg"
-                  className="mt-3 bg-gradient-primary text-primary-foreground border-0"
-                >
+                <div className="pointer-events-auto" onClick={(e) => e.stopPropagation()}>
                   {item.kind === "trend" ? (
-                    <Link to="/auth">
-                      {item.cta} <ExternalLink className="w-4 h-4 ml-1" />
-                    </Link>
+                    <Button
+                      size="lg"
+                      onClick={() => useTrend(item)}
+                      className="mt-3 bg-gradient-primary text-primary-foreground border-0 shadow-glow"
+                    >
+                      <Wand2 className="w-4 h-4 mr-1.5" /> {item.cta}
+                    </Button>
                   ) : (
-                    <span>{item.cta}</span>
+                    <Button
+                      size="lg"
+                      className="mt-3 bg-primary-foreground text-foreground hover:bg-primary-foreground/90"
+                    >
+                      {item.cta}
+                    </Button>
                   )}
-                </Button>
+                </div>
               )}
             </div>
 
-            <div className="absolute right-3 sm:right-5 bottom-28 sm:bottom-32 flex flex-col items-center gap-5 text-primary-foreground">
+            {/* Right action rail */}
+            <div
+              className="absolute right-3 sm:right-5 bottom-28 sm:bottom-32 flex flex-col items-center gap-5 text-primary-foreground z-10"
+              onClick={(e) => e.stopPropagation()}
+            >
               <button
-                onClick={() => toggleLike(item)}
+                onClick={(e) => {
+                  const rect = (e.currentTarget.closest("section") as HTMLElement).getBoundingClientRect();
+                  toggleLike(item, e.clientX - rect.left, e.clientY - rect.top);
+                }}
                 className="flex flex-col items-center gap-1 transition-transform active:scale-90"
                 aria-label="Like"
               >
                 <div className={`w-12 h-12 rounded-full flex items-center justify-center backdrop-blur-md transition ${
-                  liked[item.id] ? "bg-destructive" : "bg-foreground/40 hover:bg-foreground/60"
+                  liked[item.id] ? "bg-destructive scale-110" : "bg-foreground/40 hover:bg-foreground/60"
                 }`}>
                   <Heart className={`w-6 h-6 ${liked[item.id] ? "fill-primary-foreground" : ""}`} />
                 </div>
                 <span className="text-xs font-semibold drop-shadow">{formatCount(item.like_count)}</span>
               </button>
+
+              {item.comment_count !== undefined && item.comment_count > 0 && (
+                <div className="flex flex-col items-center gap-1">
+                  <div className="w-12 h-12 rounded-full bg-foreground/40 backdrop-blur-md flex items-center justify-center">
+                    <MessageCircle className="w-5 h-5" />
+                  </div>
+                  <span className="text-xs font-semibold drop-shadow">{formatCount(item.comment_count)}</span>
+                </div>
+              )}
+
               <button
                 onClick={() => share(item)}
                 className="flex flex-col items-center gap-1 transition-transform active:scale-90"
@@ -278,6 +377,19 @@ const Feed = () => {
                 </div>
                 <span className="text-xs font-semibold drop-shadow">Share</span>
               </button>
+
+              {item.kind === "trend" && (
+                <button
+                  onClick={() => useTrend(item)}
+                  className="flex flex-col items-center gap-1 transition-transform active:scale-90"
+                  aria-label="Use trend"
+                >
+                  <div className="w-12 h-12 rounded-full bg-gradient-primary backdrop-blur-md flex items-center justify-center shadow-glow">
+                    <Wand2 className="w-5 h-5" />
+                  </div>
+                  <span className="text-xs font-semibold drop-shadow">Remix</span>
+                </button>
+              )}
             </div>
 
             <div className="absolute top-16 right-4 px-2 py-1 rounded-full bg-foreground/40 backdrop-blur-md text-primary-foreground text-xs font-medium">
@@ -287,30 +399,11 @@ const Feed = () => {
         ))}
       </div>
 
-      <div className="hidden md:flex absolute right-4 top-1/2 -translate-y-1/2 flex-col gap-2 z-20">
-        <Button
-          variant="secondary"
-          size="icon"
-          onClick={() => goTo(activeIdx - 1)}
-          disabled={activeIdx === 0}
-          className="rounded-full shadow-lg"
-        >
-          <ArrowUp className="w-4 h-4" />
-        </Button>
-        <Button
-          variant="secondary"
-          size="icon"
-          onClick={() => goTo(activeIdx + 1)}
-          disabled={activeIdx === items.length - 1}
-          className="rounded-full shadow-lg"
-        >
+      {/* Scroll hint */}
+      {hintVisible && items.length > 1 && (
+        <div className="absolute bottom-6 left-1/2 -translate-x-1/2 text-primary-foreground/80 text-xs flex flex-col items-center gap-1 animate-bounce pointer-events-none z-20">
           <ArrowDown className="w-4 h-4" />
-        </Button>
-      </div>
-
-      {activeIdx === 0 && items.length > 1 && (
-        <div className="absolute bottom-6 left-1/2 -translate-x-1/2 text-primary-foreground/70 text-xs flex items-center gap-1.5 animate-bounce pointer-events-none">
-          <ArrowDown className="w-3 h-3" /> Swipe up for more
+          <span>Swipe up</span>
         </div>
       )}
     </div>

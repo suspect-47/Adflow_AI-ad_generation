@@ -10,6 +10,15 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Send, Sparkles, Wand2, Download, Copy, RefreshCw, Save, Loader2, Bot, User as UserIcon } from "lucide-react";
 import { Trend } from "@/services/trends";
+import { celebratePublish } from "@/components/PublishCelebration";
+
+const GEN_STAGES = [
+  "Analyzing your brand...",
+  "Studying the trend...",
+  "Writing punchy copy...",
+  "Painting the visual...",
+  "Polishing the details...",
+];
 
 interface AdBrief {
   headline: string;
@@ -38,7 +47,17 @@ const GenerateAd = () => {
   const [ad, setAd] = useState<AdBrief | null>(null);
   const [adImage, setAdImage] = useState<string | null>(null);
   const [trendContext, setTrendContext] = useState<Trend | null>(null);
+  const [stageIdx, setStageIdx] = useState(0);
+  const [revealKey, setRevealKey] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  // Cycle status pills while generating
+  useEffect(() => {
+    if (!generating) return;
+    setStageIdx(0);
+    const t = setInterval(() => setStageIdx((i) => (i + 1) % GEN_STAGES.length), 1800);
+    return () => clearInterval(t);
+  }, [generating]);
 
   useEffect(() => {
     const stored = sessionStorage.getItem("adflow_trend");
@@ -147,6 +166,7 @@ const GenerateAd = () => {
       if (data?.error) throw new Error(data.error);
       setAd(data.brief);
       setAdImage(data.image_url);
+      setRevealKey((k) => k + 1);
       toast.success("Ad generated!");
     } catch (e: any) {
       toast.error(e.message || "Generation failed");
@@ -167,8 +187,18 @@ const GenerateAd = () => {
       brief: ad as any,
       is_public: publish,
     });
-    if (error) toast.error(error.message);
-    else toast.success(publish ? "Published to the public feed 🎉" : "Saved to your library");
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    if (publish) {
+      celebratePublish();
+      toast.success("Live on the feed 🎉", {
+        action: { label: "View", onClick: () => window.open("/feed", "_blank") },
+      });
+    } else {
+      toast.success("Saved to your library");
+    }
   };
 
   const copyAd = () => {
@@ -208,19 +238,50 @@ const GenerateAd = () => {
               </Card>
             )}
 
-            <Card className="overflow-hidden shadow-elegant border-border/50">
+            <Card className={`overflow-hidden shadow-elegant border-border/50 transition-all ${generating ? "animate-pulse-border" : ""}`}>
               {generating ? (
-                <div className="aspect-[4/5] bg-gradient-canvas flex items-center justify-center relative">
-                  <div className="absolute inset-0 shimmer opacity-30" />
-                  <div className="text-center text-primary-foreground relative z-10">
-                    <Loader2 className="w-12 h-12 animate-spin mx-auto mb-3" />
-                    <p className="font-semibold">Generating your ad...</p>
-                    <p className="text-sm opacity-80 mt-1">Crafting copy + visuals</p>
+                <div className="aspect-[4/5] bg-gradient-canvas flex items-center justify-center relative overflow-hidden">
+                  <div
+                    className="absolute inset-0 opacity-40"
+                    style={{
+                      backgroundImage: "linear-gradient(110deg, transparent 30%, hsl(var(--primary-foreground) / 0.25) 50%, transparent 70%)",
+                      backgroundSize: "200% 100%",
+                    }}
+                  >
+                    <div className="w-full h-full animate-shimmer-x" style={{
+                      backgroundImage: "linear-gradient(110deg, transparent 30%, hsl(var(--primary-foreground) / 0.25) 50%, transparent 70%)",
+                      backgroundSize: "200% 100%",
+                    }} />
+                  </div>
+                  <div className="text-center text-primary-foreground relative z-10 px-6">
+                    <Loader2 className="w-12 h-12 animate-spin mx-auto mb-4" />
+                    <div className="space-y-2 min-h-[3rem]">
+                      {GEN_STAGES.map((s, i) => (
+                        <p
+                          key={s}
+                          className={`font-semibold transition-all duration-500 ${
+                            i === stageIdx ? "opacity-100 scale-100" : "opacity-0 scale-95 absolute"
+                          }`}
+                        >
+                          {s}
+                        </p>
+                      ))}
+                    </div>
+                    <div className="flex items-center justify-center gap-1.5 mt-4">
+                      {GEN_STAGES.map((_, i) => (
+                        <div
+                          key={i}
+                          className={`h-1 rounded-full transition-all ${
+                            i <= stageIdx ? "w-6 bg-primary-foreground" : "w-3 bg-primary-foreground/30"
+                          }`}
+                        />
+                      ))}
+                    </div>
                   </div>
                 </div>
               ) : ad ? (
                 <>
-                  <div className="aspect-[4/5] relative overflow-hidden bg-gradient-canvas">
+                  <div key={revealKey} className="aspect-[4/5] relative overflow-hidden bg-gradient-canvas animate-scale-in">
                     {adImage ? (
                       <img src={adImage} alt={ad.headline} className="w-full h-full object-cover" />
                     ) : (
@@ -230,9 +291,9 @@ const GenerateAd = () => {
                     )}
                     <div className="absolute inset-0 bg-gradient-to-t from-foreground/85 via-foreground/30 to-transparent" />
                     <div className="absolute bottom-0 left-0 right-0 p-6 text-primary-foreground">
-                      <h2 className="text-3xl font-display font-bold leading-tight">{ad.headline}</h2>
-                      <p className="mt-2 text-primary-foreground/90 leading-relaxed">{ad.body}</p>
-                      <Button className="mt-4 bg-primary-foreground text-foreground hover:bg-primary-foreground/90">
+                      <h2 className="text-3xl font-display font-bold leading-tight animate-fade-in">{ad.headline}</h2>
+                      <p className="mt-2 text-primary-foreground/90 leading-relaxed animate-fade-in" style={{ animationDelay: "0.15s", animationFillMode: "backwards" }}>{ad.body}</p>
+                      <Button className="mt-4 bg-primary-foreground text-foreground hover:bg-primary-foreground/90 animate-fade-in" style={{ animationDelay: "0.3s", animationFillMode: "backwards" }}>
                         {ad.cta}
                       </Button>
                     </div>

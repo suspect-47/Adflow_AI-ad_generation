@@ -35,12 +35,16 @@ export const AppSidebar = () => {
   return (
     <Sidebar collapsible="icon" className="border-r border-sidebar-border">
       <SidebarHeader className="p-4">
-        <div className="flex items-center gap-2">
-          <div className="w-9 h-9 rounded-xl bg-gradient-primary flex items-center justify-center shadow-glow shrink-0">
+        <NavLink to="/" className="flex items-center gap-2.5 group">
+          <div className="w-9 h-9 rounded-xl bg-gradient-primary flex items-center justify-center shadow-glow shrink-0 group-hover:scale-105 transition-transform">
             <Sparkles className="w-4 h-4 text-primary-foreground" />
           </div>
-          {!collapsed && <span className="text-xl font-display font-bold">AdFlow</span>}
-        </div>
+          {!collapsed && (
+            <span className="text-xl font-display font-bold bg-gradient-primary bg-clip-text text-transparent">
+              AdFlow
+            </span>
+          )}
+        </NavLink>
       </SidebarHeader>
 
       <SidebarContent className="px-2">
