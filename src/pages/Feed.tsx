@@ -259,21 +259,24 @@ const Feed = () => {
             className="h-screen w-full snap-start relative flex items-center justify-center select-none"
             onClick={(e) => handleSlideTap(item, e)}
           >
-            {item.video_url ? (
+            {item.video_url && !videoErrored[item.id] ? (
               <video
+                key={item.id}
                 src={item.video_url}
                 poster={item.image_url ?? undefined}
                 className="absolute inset-0 w-full h-full object-cover"
-                muted
+                muted={muted}
                 loop
                 playsInline
                 preload="metadata"
-                autoPlay={idx === activeIdx}
+                crossOrigin="anonymous"
                 ref={(el) => {
+                  videoRefs.current[item.id] = el;
                   if (!el) return;
-                  if (idx === activeIdx) el.play().catch(() => {});
-                  else { el.pause(); el.currentTime = 0; }
+                  if (idx === activeIdx && !paused) el.play().catch(() => {});
+                  else { el.pause(); }
                 }}
+                onError={() => setVideoErrored((p) => ({ ...p, [item.id]: true }))}
               />
             ) : item.image_url ? (
               <img
@@ -285,6 +288,15 @@ const Feed = () => {
               />
             ) : (
               <div className="absolute inset-0 bg-gradient-canvas" />
+            )}
+
+            {/* Pause indicator when active video is paused */}
+            {item.video_url && !videoErrored[item.id] && idx === activeIdx && paused && (
+              <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
+                <div className="w-20 h-20 rounded-full bg-foreground/50 backdrop-blur-md flex items-center justify-center animate-scale-in">
+                  <Play className="w-10 h-10 text-primary-foreground fill-primary-foreground ml-1" />
+                </div>
+              </div>
             )}
 
             <div className="absolute inset-0 bg-gradient-to-t from-foreground via-foreground/40 to-transparent" />
