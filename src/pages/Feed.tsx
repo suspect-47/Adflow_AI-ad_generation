@@ -185,7 +185,23 @@ const Feed = () => {
             id={item.id}
             className="h-screen w-full snap-start relative flex items-center justify-center"
           >
-            {item.image_url ? (
+            {item.video_url ? (
+              <video
+                src={item.video_url}
+                poster={item.image_url ?? undefined}
+                className="absolute inset-0 w-full h-full object-cover"
+                muted
+                loop
+                playsInline
+                preload="metadata"
+                autoPlay={idx === activeIdx}
+                ref={(el) => {
+                  if (!el) return;
+                  if (idx === activeIdx) el.play().catch(() => {});
+                  else { el.pause(); el.currentTime = 0; }
+                }}
+              />
+            ) : item.image_url ? (
               <img
                 src={item.image_url}
                 alt={item.headline ?? ""}
