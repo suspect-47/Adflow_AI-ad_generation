@@ -79,8 +79,41 @@ const FALLBACK: Omit<Trend, "industry">[] = [
   { id: "f3", platform: "TikTok", title: "UGC that doesn't feel like ads", thumbnail: makeThumb(8), views: "6.8M", engagement: "10.2%", hashtags: ["#UGC"], creator: "@adlab" },
 ];
 
+import { supabase } from "@/integrations/supabase/client";
+
 export const getTrends = async (industry: string | null): Promise<Trend[]> => {
-  await new Promise((r) => setTimeout(r, 350));
+  // Try real scraped data from Supabase first
+  if (industry) {
+    const { data, error } = await supabase
+      .from("trends")
+      .select("id, platform, industry, title, thumbnail_url, views, engagement_rate, hashtags, creator")
+      .eq("industry", industry as any)
+      .order("engagement_rate", { ascending: false })
+      .limit(24);
+
+    if (!error && data && data.length > 0) {
+      return data.map((t): Trend => ({
+        id: t.id,
+        platform: (t.platform === "TikTok" || t.platform === "YouTube Shorts") ? t.platform : "TikTok",
+        title: t.title,
+        thumbnail: t.thumbnail_url || makeThumb(0),
+        views: formatCount(Number(t.views ?? 0)),
+        engagement: `${Number(t.engagement_rate ?? 0).toFixed(1)}%`,
+        hashtags: t.hashtags ?? [],
+        creator: t.creator ?? "unknown",
+        industry: t.industry,
+      }));
+    }
+  }
+
+  // Fallback: mock data while scraper hasn't populated this industry yet
+  await new Promise((r) => setTimeout(r, 250));
   const list = (industry && TRENDS_BY_INDUSTRY[industry]) || FALLBACK;
   return list.map((t) => ({ ...t, industry: industry || "other" }));
 };
+
+function formatCount(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
+  return String(n);
+}
