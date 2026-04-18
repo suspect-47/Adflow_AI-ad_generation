@@ -1,4 +1,4 @@
-import { TrendingUp, Wand2, LayoutGrid, Users, Compass, Play, type LucideIcon } from "lucide-react";
+import { TrendingUp, Wand2, LayoutGrid, Users, Compass, Play, Info, type LucideIcon } from "lucide-react";
 
 export type NavGroup = "create" | "explore";
 
@@ -19,6 +19,7 @@ export const NAV_ITEMS: NavItem[] = [
   { title: "Community", url: "/community", icon: Users, group: "explore", description: "See what others are remixing" },
   { title: "Discover", url: "/discover", icon: Compass, group: "explore", description: "Twitter-style feed of every scraped trend" },
   { title: "Public Feed", url: "/feed", icon: Play, group: "explore", description: "Full-screen reels of trends and ads" },
+  { title: "About", url: "/about", icon: Info, group: "explore", description: "How AdFlow works, end to end" },
 ];
 
 export const NAV_GROUPS: { id: NavGroup; label: string }[] = [
