@@ -254,6 +254,11 @@ const Feed = () => {
     return String(n);
   };
 
+  // Hard-block: signed-in users with incomplete onboarding must finish before browsing.
+  if (user && !profileLoading && profile && !profile.onboarding_complete) {
+    return <Navigate to="/onboarding" replace />;
+  }
+
   if (loading) {
     return (
       <div className="h-screen w-screen bg-foreground flex items-center justify-center">
