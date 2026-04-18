@@ -62,7 +62,8 @@ const Trends = () => {
 
   const useInAd = (trend: Trend) => {
     sessionStorage.setItem("adflow_trend", JSON.stringify(trend));
-    navigate("/ads");
+    toast.success(`Remixing "${trend.title.slice(0, 40)}..."`);
+    setTimeout(() => navigate("/ads"), 250);
   };
 
   return (
