@@ -7,9 +7,11 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Heart, MessageCircle, Repeat2, Share2, Sparkles, Loader2, BadgeCheck, Wand2, ImageOff } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
+import { useRemixCart } from "@/contexts/RemixCartContext";
 
 interface Post {
   id: string;
@@ -27,11 +29,32 @@ interface Post {
 
 const Community = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const { has, toggle } = useRemixCart();
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
   const [liked, setLiked] = useState<Record<string, boolean>>({});
   const [reposted, setReposted] = useState<Record<string, boolean>>({});
   const [tab, setTab] = useState<"for-you" | "following">("for-you");
+
+  const remixPost = (post: Post) => {
+    sessionStorage.setItem(
+      "adflow_remix_ad",
+      JSON.stringify({
+        id: post.id,
+        headline: post.headline,
+        body: post.body,
+        cta: post.cta,
+        image_url: post.image_url,
+      })
+    );
+    if (user) {
+      toast.success(`Remixing "${post.headline ?? "this ad"}"...`);
+      navigate("/ads");
+    } else {
+      navigate("/auth");
+    }
+  };
 
   useEffect(() => {
     (async () => {
