@@ -16,7 +16,16 @@ function guessDomain(name: string): string {
   return `${slug}.com`;
 }
 
-async function scrapeHomepage(domain: string): Promise<string | null> {
+interface ScrapeResult {
+  url: string;
+  markdown: string | null;
+  summary: string | null;
+  metadata: any;
+  branding: any;
+  links: string[];
+}
+
+async function firecrawlScrape(url: string): Promise<ScrapeResult | null> {
   if (!FIRECRAWL_API_KEY) return null;
   try {
     const res = await fetch("https://api.firecrawl.dev/v2/scrape", {
@@ -26,19 +35,76 @@ async function scrapeHomepage(domain: string): Promise<string | null> {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        url: `https://${domain}`,
-        formats: ["markdown"],
+        url,
+        formats: ["markdown", "summary", "branding", "links"],
         onlyMainContent: true,
+      }),
+    });
+    if (!res.ok) {
+      console.error(`Firecrawl scrape ${url} failed:`, res.status);
+      return null;
+    }
+    const data = await res.json();
+    const d = data?.data || data;
+    return {
+      url,
+      markdown: d?.markdown ? String(d.markdown).slice(0, 5000) : null,
+      summary: d?.summary || null,
+      metadata: d?.metadata || null,
+      branding: d?.branding || null,
+      links: Array.isArray(d?.links) ? d.links.slice(0, 30) : [],
+    };
+  } catch (e) {
+    console.error("Firecrawl scrape error:", e);
+    return null;
+  }
+}
+
+async function firecrawlSearchDomain(name: string): Promise<string | null> {
+  if (!FIRECRAWL_API_KEY) return null;
+  try {
+    const res = await fetch("https://api.firecrawl.dev/v2/search", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${FIRECRAWL_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        query: `${name} official website`,
+        limit: 3,
       }),
     });
     if (!res.ok) return null;
     const data = await res.json();
-    const md = data?.data?.markdown || data?.markdown;
-    return md ? String(md).slice(0, 3000) : null;
+    const results = data?.data?.web || data?.web || data?.data || [];
+    const first = Array.isArray(results) ? results[0] : null;
+    if (first?.url) {
+      try {
+        return new URL(first.url).hostname.replace(/^www\./, "");
+      } catch {
+        return null;
+      }
+    }
+    return null;
   } catch (e) {
-    console.error("Firecrawl error:", e);
+    console.error("Firecrawl search error:", e);
     return null;
   }
+}
+
+async function resolveAndScrape(name: string): Promise<{ domain: string; scrape: ScrapeResult | null }> {
+  // 1) Try guessed domain
+  const guessed = guessDomain(name);
+  let scrape = await firecrawlScrape(`https://${guessed}`);
+  if (scrape?.markdown) return { domain: guessed, scrape };
+
+  // 2) Fall back to Firecrawl search for the real domain
+  const found = await firecrawlSearchDomain(name);
+  if (found && found !== guessed) {
+    scrape = await firecrawlScrape(`https://${found}`);
+    if (scrape?.markdown) return { domain: found, scrape };
+  }
+  return { domain: guessed, scrape };
 }
 
 async function fetchHeadlines(name: string): Promise<{ title: string; url: string; source: string }[]> {
@@ -205,17 +271,31 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Per-competitor enrichment in parallel
+    // Per-competitor enrichment in parallel — Firecrawl is the source of truth
     const enriched = await Promise.all(
       names.map(async (name) => {
-        const domain = guessDomain(name);
-        const [excerpt, headlines] = await Promise.all([scrapeHomepage(domain), fetchHeadlines(name)]);
+        const [{ domain, scrape }, headlines] = await Promise.all([
+          resolveAndScrape(name),
+          fetchHeadlines(name),
+        ]);
+        const branding: any = scrape?.branding || {};
         return {
           name,
           domain,
-          logo_url: `https://logo.clearbit.com/${domain}`,
-          homepage_excerpt: excerpt,
+          // Prefer Firecrawl-extracted logo, fall back to Clearbit
+          logo_url: branding?.logo || branding?.images?.logo || `https://logo.clearbit.com/${domain}`,
+          favicon_url: branding?.images?.favicon || null,
+          colors: branding?.colors || null,
+          fonts: Array.isArray(branding?.fonts) ? branding.fonts.slice(0, 3).map((f: any) => f?.family).filter(Boolean) : [],
+          page_title: scrape?.metadata?.title || null,
+          page_description: scrape?.metadata?.description || null,
+          summary: scrape?.summary || null,
+          homepage_excerpt: scrape?.markdown,
+          notable_links: (scrape?.links || []).filter((l: string) =>
+            /\/(about|product|press|news|brand|story|mission|company|investor)/i.test(l),
+          ).slice(0, 8),
           headlines,
+          firecrawl_success: !!scrape?.markdown,
         };
       }),
     );
@@ -233,7 +313,13 @@ Deno.serve(async (req) => {
       competitors: enriched.map((c) => ({
         name: c.name,
         domain: c.domain,
-        homepage_excerpt: c.homepage_excerpt?.slice(0, 1500),
+        page_title: c.page_title,
+        page_description: c.page_description,
+        firecrawl_summary: c.summary,
+        homepage_excerpt: c.homepage_excerpt?.slice(0, 2500),
+        brand_colors: c.colors,
+        brand_fonts: c.fonts,
+        notable_links: c.notable_links,
         recent_headlines: c.headlines.map((h) => h.title),
       })),
     });
@@ -245,13 +331,15 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Merge in logos & headlines from enrichment
+    // Merge Firecrawl-extracted assets into AI output
     const merged = synth.competitors.map((c: any) => {
       const match = enriched.find((e) => e.name.toLowerCase() === c.name.toLowerCase());
       return {
         ...c,
         logo_url: match?.logo_url || `https://logo.clearbit.com/${guessDomain(c.name)}`,
         headlines: match?.headlines || [],
+        brand_colors: match?.colors || null,
+        firecrawl_success: match?.firecrawl_success || false,
       };
     });
 

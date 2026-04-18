@@ -31,6 +31,8 @@ interface Competitor {
   differentiation_tips?: string[];
   logo_url?: string;
   headlines?: { title: string; url: string; source: string }[];
+  brand_colors?: { primary?: string; secondary?: string; accent?: string } | null;
+  firecrawl_success?: boolean;
 }
 
 interface CompetitorsDetail {
@@ -266,6 +268,40 @@ export default function Competitors() {
                       {c.hq && <p className="text-[11px] text-muted-foreground mt-0.5">📍 {c.hq}</p>}
                     </div>
                   </div>
+
+                  {/* Firecrawl-pulled brand colors + provenance */}
+                  {(c.brand_colors || c.firecrawl_success) && (
+                    <div className="flex items-center justify-between gap-2 -mt-1">
+                      <div className="flex items-center gap-1">
+                        {c.brand_colors?.primary && (
+                          <span
+                            className="w-4 h-4 rounded border border-border"
+                            style={{ backgroundColor: c.brand_colors.primary }}
+                            title={`Primary: ${c.brand_colors.primary}`}
+                          />
+                        )}
+                        {c.brand_colors?.secondary && (
+                          <span
+                            className="w-4 h-4 rounded border border-border"
+                            style={{ backgroundColor: c.brand_colors.secondary }}
+                            title={`Secondary: ${c.brand_colors.secondary}`}
+                          />
+                        )}
+                        {c.brand_colors?.accent && (
+                          <span
+                            className="w-4 h-4 rounded border border-border"
+                            style={{ backgroundColor: c.brand_colors.accent }}
+                            title={`Accent: ${c.brand_colors.accent}`}
+                          />
+                        )}
+                      </div>
+                      {c.firecrawl_success && (
+                        <Badge variant="outline" className="text-[9px] gap-1 font-mono">
+                          <Globe className="w-2.5 h-2.5" /> firecrawl
+                        </Badge>
+                      )}
+                    </div>
+                  )}
 
                   {c.positioning && (
                     <p className="text-sm leading-relaxed border-l-2 border-primary/40 pl-3 italic text-muted-foreground">
