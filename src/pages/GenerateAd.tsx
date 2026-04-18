@@ -145,6 +145,8 @@ const GenerateAd = () => {
             company: profile?.company_name,
             industry: profile?.industry,
             trend: trendContext,
+            trends: trendBatch,
+            ads: adBatch,
           },
         }),
       });
@@ -208,6 +210,8 @@ const GenerateAd = () => {
             company: profile?.company_name,
             industry: profile?.industry,
             trend: trendContext,
+            trends: trendBatch,
+            ads: adBatch,
           },
         },
       });
