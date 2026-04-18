@@ -69,13 +69,21 @@ export default function Competitors() {
   const runAnalysis = async (manual?: string[]) => {
     setLoading(true);
     try {
+      // If we're running on the Acme demo fallback, persist the fixture to the DB FIRST
+      // so the edge function's "append, don't replace" merge keeps the existing 9 competitors.
+      if (useAcmeFallback && manual && manual.length > 0) {
+        await supabase
+          .from("profiles")
+          .update({ company_context: { ...rawCtx, ...ACME_FOODS_CONTEXT, competitors_detail: ACME_FOODS_CONTEXT.competitors_detail } })
+          .eq("id", profile!.id);
+      }
       const body: any = {};
       if (manual && manual.length > 0) body.competitors = manual.filter((s) => s.trim()).slice(0, 5);
       const { data, error } = await supabase.functions.invoke("competitor-analysis", { body });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       await refetch();
-      toast({ title: "Analysis ready", description: `Benchmarked against ${data.competitors_detail.competitors.length} rivals.` });
+      toast({ title: "Analysis ready", description: `You're now tracking ${data.competitors_detail.competitors.length} rivals.` });
       setManualOpen(false);
     } catch (e: any) {
       const msg = String(e?.message || e);
