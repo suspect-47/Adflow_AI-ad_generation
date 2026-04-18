@@ -109,6 +109,7 @@ const Feed = () => {
           if (e.isIntersecting && e.intersectionRatio > 0.6) {
             const idx = Number((e.target as HTMLElement).dataset.idx);
             setActiveIdx(idx);
+            setPaused(false); // resume autoplay on the new active slide
             if (idx > 0) setHintVisible(false);
           }
         });
