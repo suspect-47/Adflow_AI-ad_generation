@@ -86,6 +86,7 @@ export type Database = {
       profiles: {
         Row: {
           avatar_url: string | null
+          company_context: Json | null
           company_email: string | null
           company_name: string | null
           created_at: string
@@ -93,9 +94,11 @@ export type Database = {
           industry: Database["public"]["Enums"]["industry_type"] | null
           onboarding_complete: boolean
           updated_at: string
+          website_url: string | null
         }
         Insert: {
           avatar_url?: string | null
+          company_context?: Json | null
           company_email?: string | null
           company_name?: string | null
           created_at?: string
@@ -103,9 +106,11 @@ export type Database = {
           industry?: Database["public"]["Enums"]["industry_type"] | null
           onboarding_complete?: boolean
           updated_at?: string
+          website_url?: string | null
         }
         Update: {
           avatar_url?: string | null
+          company_context?: Json | null
           company_email?: string | null
           company_name?: string | null
           created_at?: string
@@ -113,6 +118,7 @@ export type Database = {
           industry?: Database["public"]["Enums"]["industry_type"] | null
           onboarding_complete?: boolean
           updated_at?: string
+          website_url?: string | null
         }
         Relationships: []
       }
