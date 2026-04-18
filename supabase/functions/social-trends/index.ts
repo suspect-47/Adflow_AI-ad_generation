@@ -9,9 +9,12 @@
 // }
 
 import { corsHeaders } from "https://esm.sh/@supabase/supabase-js@2.95.0/cors";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.95.0";
 import { apifyRunDataset, ApifyRunResult } from "../_shared/apify.ts";
 
 const WAIT_SEC = 120;
+/** Cache TTL for scraped Apify responses (per industry+platform). */
+const CACHE_TTL_MIN = 10;
 
 const DEFAULT_TIKTOK_TRENDING = "scrapier/tiktok-trending-hashtags-scraper";
 const DEFAULT_YT_TRENDING = "apidojo/youtube-trending-scraper";
