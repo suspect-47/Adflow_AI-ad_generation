@@ -185,6 +185,33 @@ export type Database = {
         }
         Relationships: []
       }
+      trends_cache: {
+        Row: {
+          created_at: string
+          expires_at: string
+          id: string
+          industry: string
+          payload: Json
+          platform: string
+        }
+        Insert: {
+          created_at?: string
+          expires_at: string
+          id?: string
+          industry: string
+          payload: Json
+          platform: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          id?: string
+          industry?: string
+          payload?: Json
+          platform?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string
