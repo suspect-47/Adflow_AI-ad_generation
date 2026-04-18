@@ -271,17 +271,31 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Per-competitor enrichment in parallel
+    // Per-competitor enrichment in parallel — Firecrawl is the source of truth
     const enriched = await Promise.all(
       names.map(async (name) => {
-        const domain = guessDomain(name);
-        const [excerpt, headlines] = await Promise.all([scrapeHomepage(domain), fetchHeadlines(name)]);
+        const [{ domain, scrape }, headlines] = await Promise.all([
+          resolveAndScrape(name),
+          fetchHeadlines(name),
+        ]);
+        const branding: any = scrape?.branding || {};
         return {
           name,
           domain,
-          logo_url: `https://logo.clearbit.com/${domain}`,
-          homepage_excerpt: excerpt,
+          // Prefer Firecrawl-extracted logo, fall back to Clearbit
+          logo_url: branding?.logo || branding?.images?.logo || `https://logo.clearbit.com/${domain}`,
+          favicon_url: branding?.images?.favicon || null,
+          colors: branding?.colors || null,
+          fonts: Array.isArray(branding?.fonts) ? branding.fonts.slice(0, 3).map((f: any) => f?.family).filter(Boolean) : [],
+          page_title: scrape?.metadata?.title || null,
+          page_description: scrape?.metadata?.description || null,
+          summary: scrape?.summary || null,
+          homepage_excerpt: scrape?.markdown,
+          notable_links: (scrape?.links || []).filter((l: string) =>
+            /\/(about|product|press|news|brand|story|mission|company|investor)/i.test(l),
+          ).slice(0, 8),
           headlines,
+          firecrawl_success: !!scrape?.markdown,
         };
       }),
     );
@@ -299,7 +313,13 @@ Deno.serve(async (req) => {
       competitors: enriched.map((c) => ({
         name: c.name,
         domain: c.domain,
-        homepage_excerpt: c.homepage_excerpt?.slice(0, 1500),
+        page_title: c.page_title,
+        page_description: c.page_description,
+        firecrawl_summary: c.summary,
+        homepage_excerpt: c.homepage_excerpt?.slice(0, 2500),
+        brand_colors: c.colors,
+        brand_fonts: c.fonts,
+        notable_links: c.notable_links,
         recent_headlines: c.headlines.map((h) => h.title),
       })),
     });
@@ -311,13 +331,15 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Merge in logos & headlines from enrichment
+    // Merge Firecrawl-extracted assets into AI output
     const merged = synth.competitors.map((c: any) => {
       const match = enriched.find((e) => e.name.toLowerCase() === c.name.toLowerCase());
       return {
         ...c,
         logo_url: match?.logo_url || `https://logo.clearbit.com/${guessDomain(c.name)}`,
         headlines: match?.headlines || [],
+        brand_colors: match?.colors || null,
+        firecrawl_success: match?.firecrawl_success || false,
       };
     });
 
