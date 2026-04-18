@@ -205,10 +205,10 @@ const Trends = () => {
                 <h3 className="text-xs uppercase tracking-wide text-muted-foreground font-semibold">
                   Trending Hashtags
                 </h3>
-                <div className="flex gap-2 overflow-x-auto pb-2 -mx-1 px-1">
+                <div className="flex flex-wrap gap-2">
                   <button
                     onClick={() => setHashtagFilter(null)}
-                    className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition-colors border ${
+                    className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors border ${
                       hashtagFilter === null
                         ? "bg-primary text-primary-foreground border-primary"
                         : "bg-card text-muted-foreground border-border hover:border-primary/40 hover:text-foreground"
@@ -220,7 +220,7 @@ const Trends = () => {
                     <button
                       key={key}
                       onClick={() => setHashtagFilter((prev) => (prev === key ? null : key))}
-                      className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition-colors border whitespace-nowrap ${
+                      className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors border whitespace-nowrap ${
                         hashtagFilter === key
                           ? "bg-primary text-primary-foreground border-primary"
                           : "bg-card text-foreground border-border hover:border-primary/40"
