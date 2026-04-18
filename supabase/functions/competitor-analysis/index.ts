@@ -16,7 +16,16 @@ function guessDomain(name: string): string {
   return `${slug}.com`;
 }
 
-async function scrapeHomepage(domain: string): Promise<string | null> {
+interface ScrapeResult {
+  url: string;
+  markdown: string | null;
+  summary: string | null;
+  metadata: any;
+  branding: any;
+  links: string[];
+}
+
+async function firecrawlScrape(url: string): Promise<ScrapeResult | null> {
   if (!FIRECRAWL_API_KEY) return null;
   try {
     const res = await fetch("https://api.firecrawl.dev/v2/scrape", {
@@ -26,19 +35,76 @@ async function scrapeHomepage(domain: string): Promise<string | null> {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        url: `https://${domain}`,
-        formats: ["markdown"],
+        url,
+        formats: ["markdown", "summary", "branding", "links"],
         onlyMainContent: true,
+      }),
+    });
+    if (!res.ok) {
+      console.error(`Firecrawl scrape ${url} failed:`, res.status);
+      return null;
+    }
+    const data = await res.json();
+    const d = data?.data || data;
+    return {
+      url,
+      markdown: d?.markdown ? String(d.markdown).slice(0, 5000) : null,
+      summary: d?.summary || null,
+      metadata: d?.metadata || null,
+      branding: d?.branding || null,
+      links: Array.isArray(d?.links) ? d.links.slice(0, 30) : [],
+    };
+  } catch (e) {
+    console.error("Firecrawl scrape error:", e);
+    return null;
+  }
+}
+
+async function firecrawlSearchDomain(name: string): Promise<string | null> {
+  if (!FIRECRAWL_API_KEY) return null;
+  try {
+    const res = await fetch("https://api.firecrawl.dev/v2/search", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${FIRECRAWL_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        query: `${name} official website`,
+        limit: 3,
       }),
     });
     if (!res.ok) return null;
     const data = await res.json();
-    const md = data?.data?.markdown || data?.markdown;
-    return md ? String(md).slice(0, 3000) : null;
+    const results = data?.data?.web || data?.web || data?.data || [];
+    const first = Array.isArray(results) ? results[0] : null;
+    if (first?.url) {
+      try {
+        return new URL(first.url).hostname.replace(/^www\./, "");
+      } catch {
+        return null;
+      }
+    }
+    return null;
   } catch (e) {
-    console.error("Firecrawl error:", e);
+    console.error("Firecrawl search error:", e);
     return null;
   }
+}
+
+async function resolveAndScrape(name: string): Promise<{ domain: string; scrape: ScrapeResult | null }> {
+  // 1) Try guessed domain
+  const guessed = guessDomain(name);
+  let scrape = await firecrawlScrape(`https://${guessed}`);
+  if (scrape?.markdown) return { domain: guessed, scrape };
+
+  // 2) Fall back to Firecrawl search for the real domain
+  const found = await firecrawlSearchDomain(name);
+  if (found && found !== guessed) {
+    scrape = await firecrawlScrape(`https://${found}`);
+    if (scrape?.markdown) return { domain: found, scrape };
+  }
+  return { domain: guessed, scrape };
 }
 
 async function fetchHeadlines(name: string): Promise<{ title: string; url: string; source: string }[]> {
