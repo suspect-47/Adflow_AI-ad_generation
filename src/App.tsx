@@ -12,6 +12,7 @@ import GenerateAd from "./pages/GenerateAd";
 import MyAds from "./pages/MyAds";
 import NotFound from "./pages/NotFound";
 import Feed from "./pages/Feed";
+import Community from "./pages/Community";
 
 const queryClient = new QueryClient();
 
@@ -30,6 +31,7 @@ const App = () => (
             <Route path="/trends" element={<ProtectedRoute><Trends /></ProtectedRoute>} />
             <Route path="/ads" element={<ProtectedRoute><GenerateAd /></ProtectedRoute>} />
             <Route path="/my-ads" element={<ProtectedRoute><MyAds /></ProtectedRoute>} />
+            <Route path="/community" element={<ProtectedRoute><Community /></ProtectedRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </AuthProvider>
