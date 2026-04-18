@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Heart, Share2, Sparkles, ArrowDown, LogIn, Loader2, MessageCircle, Wand2, Volume2, VolumeX, Play, ExternalLink } from "lucide-react";
+import { Heart, Share2, Sparkles, ArrowDown, LogIn, Loader2, MessageCircle, Wand2, Volume2, VolumeX, Play, ExternalLink, TrendingUp, LayoutGrid } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { useAuth } from "@/contexts/AuthContext";
 
 interface FeedItem {
   id: string;
@@ -27,6 +28,7 @@ interface HeartBurst { id: number; x: number; y: number; }
 
 const Feed = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [items, setItems] = useState<FeedItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeIdx, setActiveIdx] = useState(0);
@@ -197,7 +199,12 @@ const Feed = () => {
         views: item.trendRaw.views ?? 0,
       }));
     }
-    navigate("/auth");
+    if (user) {
+      toast.success(`Remixing "${item.headline ?? "trend"}"...`);
+      navigate("/ads");
+    } else {
+      navigate("/auth");
+    }
   };
 
   const share = async (item: FeedItem) => {
@@ -270,9 +277,34 @@ const Feed = () => {
           >
             {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
           </button>
-          <Button asChild size="sm" variant="secondary">
-            <Link to="/auth"><LogIn className="w-3.5 h-3.5 mr-1" /> Sign in</Link>
-          </Button>
+
+          {user ? (
+            <>
+              <Link
+                to="/trends"
+                className="hidden sm:flex items-center gap-1.5 px-3 h-9 rounded-full bg-foreground/40 hover:bg-foreground/60 backdrop-blur-md text-primary-foreground text-xs font-medium transition-colors"
+              >
+                <TrendingUp className="w-3.5 h-3.5" /> Trends
+              </Link>
+              <Link
+                to="/my-ads"
+                className="hidden sm:flex items-center gap-1.5 px-3 h-9 rounded-full bg-foreground/40 hover:bg-foreground/60 backdrop-blur-md text-primary-foreground text-xs font-medium transition-colors"
+              >
+                <LayoutGrid className="w-3.5 h-3.5" /> My Ads
+              </Link>
+              <Button
+                asChild
+                size="sm"
+                className="bg-gradient-primary text-primary-foreground border-0 shadow-glow"
+              >
+                <Link to="/ads"><Wand2 className="w-3.5 h-3.5 mr-1" /> Generate</Link>
+              </Button>
+            </>
+          ) : (
+            <Button asChild size="sm" variant="secondary">
+              <Link to="/auth"><LogIn className="w-3.5 h-3.5 mr-1" /> Sign in</Link>
+            </Button>
+          )}
         </div>
       </header>
 
@@ -413,9 +445,10 @@ const Feed = () => {
                   ) : (
                     <Button
                       size="lg"
+                      onClick={() => navigate(user ? "/ads" : "/auth")}
                       className="mt-3 bg-primary-foreground text-foreground hover:bg-primary-foreground/90"
                     >
-                      {item.cta}
+                      <Wand2 className="w-4 h-4 mr-1.5" /> {item.cta}
                     </Button>
                   )}
                 </div>
