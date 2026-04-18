@@ -445,9 +445,10 @@ const Feed = () => {
                   ) : (
                     <Button
                       size="lg"
+                      onClick={() => navigate(user ? "/ads" : "/auth")}
                       className="mt-3 bg-primary-foreground text-foreground hover:bg-primary-foreground/90"
                     >
-                      {item.cta}
+                      <Wand2 className="w-4 h-4 mr-1.5" /> {item.cta}
                     </Button>
                   )}
                 </div>
