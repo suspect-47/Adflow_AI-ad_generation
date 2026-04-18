@@ -1,68 +1,50 @@
 
-## What you're asking for
 
-1. **New "Discover" page** — a Twitter-style feed of every scraped trend (TikTok video card style) with author/handle, like/comment/share, and a remix CTA.
-2. **Recommendation engine** — surfaces scraped trends most relevant to the user's industry and past picks, triggerable manually + auto on page load.
-3. **Remix button on every card** — currently the Public Feed only shows the "Use this trend" CTA on trend slides; ads sometimes don't get one. Make sure every card (ad + trend) on Feed AND Community AND Discover has a clear Remix action.
-4. **Multi-remix** — let users select multiple cards and remix them together into one ad.
+## Reorganize nav + tighten UI/UX
 
-## How I'll build it
+The user wants two things:
+1. **Reorganize the navbar** so the order reads: Trends → Generate Ad → My Ads → Community → (and others)
+2. **Better UI/UX** so users don't get lost — clearer hierarchy, active state, and visual structure across sidebar + top nav.
 
-### 1. New page: `/discover` (Twitter-style trend wall)
-- New route `Discover.tsx` added to `App.tsx` and a new sidebar entry in `AppSidebar.tsx` (icon: `Compass`).
-- Pulls all rows from the `trends` table (sorted by engagement_rate desc, paginated 30 at a time with "Load more").
-- Single-column Twitter-style layout (max-w-2xl, centered, like `Community.tsx`):
-  - Avatar from creator initial → headline (title) → description → hashtags → vertical 9:16 thumbnail/video.
-  - Action row: Like, Comment (toast "soon"), Share, **Remix** button (always present), and a checkbox toggle for multi-select.
-- Sticky header with tabs: **For you** (recommended) / **Trending** (engagement) / **Latest** (scraped_at).
-- Filter chips for platform (TikTok / YouTube / Instagram).
+Currently both `AppSidebar.tsx` and `AppLayout.tsx` define their own `items` arrays in this order: Discover, Trends, Generate, My Ads, Community, Feed. That's two sources of truth and the order doesn't match what the user wants.
 
-### 2. Recommendation engine
-- Client-side scoring (no new backend needed — trends are already in DB):
-  - +3 if `trend.industry === profile.industry`
-  - +2 per hashtag match against the user's previously-remixed trends (read from `generated_ads.brief.trend.hashtags` for last 20 ads)
-  - +1 normalized engagement_rate boost
-  - small recency decay
-- Lives in a new helper `src/lib/recommendations.ts`.
-- "Refresh recommendations" button re-runs the score and reshuffles the For-you tab.
-- Auto-runs on page load and whenever the user finishes generating an ad (cache invalidated via React Query key).
+### Changes
 
-### 3. Remix button everywhere
-- **Feed.tsx** — currently only trends get the Use-this-trend button; ads slides have none. Add a "Remix this ad" button on ad slides (prefills GenerateAd with the ad's headline/body/cta as inspiration via sessionStorage `adflow_remix_ad`).
-- **Community.tsx** — add a Remix action to every post's action row (next to Heart/Repost/Share).
-- **Trends.tsx** — already has "Use in Ad"; rename to "Remix" for consistency. Also add the multi-select checkbox.
-- **Discover.tsx** — built in from the start.
+**1. Single source of truth for nav items**
+- New file `src/config/nav.ts` exporting one `NAV_ITEMS` array consumed by both `AppSidebar.tsx` and `AppLayout.tsx`. Eliminates drift.
+- New order, grouped by purpose:
+  - **Create** group: Trends, Generate Ad, My Ads
+  - **Explore** group: Community, Discover, Public Feed
 
-### 4. Multi-remix flow
-- A small Zustand-free local store (just `useState` lifted into a `RemixCart` context at App root) holds an array of selected items (trend or ad).
-- A floating bottom bar appears when ≥1 item is selected: shows thumbnails, count, "Clear" and **"Remix N items"** button.
-- Clicking writes the array to sessionStorage as `adflow_remix_batch` and navigates to `/ads`.
-- `GenerateAd.tsx` reads `adflow_remix_batch` on mount: instead of a single `trendContext`, it accepts `trendBatch: Trend[]` and `adBatch: AdBrief[]`.
-  - The opening assistant message becomes: *"You picked N inspirations: [titles]. Want me to fuse these into one campaign? Tell me about your product."*
-  - The `ad-chat` edge function payload's `context.trends` becomes the array; existing prompt logic in the function already accepts a `trend` field — I'll extend it to accept `trends: Trend[]` and summarize in the system prompt.
-- Cart cap: 5 items, with a toast if exceeded.
+**2. Sidebar restructure (`AppSidebar.tsx`)**
+- Two labeled `SidebarGroup`s ("Create" and "Explore") with `SidebarGroupLabel` so the user sees what each section is for at a glance.
+- Active route gets a left accent bar (2px primary gradient) plus the existing bg highlight — much clearer "you are here" cue.
+- Tooltips on collapsed mini-mode (already supported by shadcn `SidebarMenuButton tooltip` prop) so icon-only nav stays usable.
 
-### 5. Edge function tweak
-- `supabase/functions/ad-chat/index.ts` and `ad-generate/index.ts` — extend their input schema to accept `trends: Trend[]` (optional, alongside existing `trend`). System prompt updated to "Fuse these N trends into a single coherent ad concept." Backwards compatible.
+**3. Top nav restructure (`AppLayout.tsx`)**
+- Same new order. Drop redundant duplication of every item; show **all 6 items** but visually separate the two groups with a thin vertical divider (`<div className="w-px h-5 bg-border" />`).
+- Active pill keeps its gradient; inactive items get `hover:bg-accent` only (already there).
+- Breadcrumb in header: replace the static "AdFlow / {title}" with a 2-level breadcrumb showing the **group → page** (e.g. "Create / Generate Ad") so users know where they are within the IA.
+
+**4. Mobile bottom nav**
+- Same 6 items in the new order. Currently shows all 6 — keep as is but reorder.
+- If 6 is too crowded on small phones, collapse the Explore group into a single "Explore" tab that opens a sheet — only do this if the user later complains; for now keep all 6 since they fit on most screens.
+
+**5. Small UX polish (reduces "getting lost")**
+- Add a subtle **section heading** on each main page (`<h1>` already exists on most). Verify Trends, Generate Ad, My Ads, Community, Discover, Feed each have a one-line subtitle under the title explaining what the page is for. Quick audit + add where missing.
+- Header title (`titles` map in AppLayout) — keep but make the current page name **bold + colored** in the breadcrumb.
 
 ### Files
 
 | File | Change |
 |---|---|
-| `src/App.tsx` | Add `/discover` route + wrap in `RemixCartProvider` |
-| `src/contexts/RemixCartContext.tsx` | NEW — selected-items state |
-| `src/components/RemixCartBar.tsx` | NEW — floating bottom bar |
-| `src/components/AppSidebar.tsx` | Add Discover nav item |
-| `src/pages/Discover.tsx` | NEW — Twitter-style trend wall + tabs |
-| `src/lib/recommendations.ts` | NEW — scoring helper |
-| `src/pages/Feed.tsx` | Add Remix button to ad slides + checkbox |
-| `src/pages/Community.tsx` | Add Remix action + checkbox |
-| `src/pages/Trends.tsx` | Rename CTA, add checkbox |
-| `src/pages/GenerateAd.tsx` | Read `adflow_remix_batch`, multi-trend opener |
-| `supabase/functions/ad-chat/index.ts` | Accept `trends[]` |
-| `supabase/functions/ad-generate/index.ts` | Accept `trends[]` |
+| `src/config/nav.ts` | NEW — single `NAV_ITEMS` array with `group: "create" \| "explore"` |
+| `src/components/AppSidebar.tsx` | Two grouped sections, active accent bar, tooltips |
+| `src/components/AppLayout.tsx` | Reorder top nav, group divider, breadcrumb upgrade |
+| `src/pages/Trends.tsx` / `GenerateAd.tsx` / `MyAds.tsx` / `Community.tsx` / `Discover.tsx` / `Feed.tsx` | Add/verify one-line page subtitle (only if missing) |
 
-### Out of scope (ask if you want them)
-- Persisting "saved/bookmarked" trends per user (would need a new `saved_trends` table).
-- Real comments on Community posts (still toast "coming soon").
-- Server-side recommendation engine (current client-side scoring is fast enough for ≤500 trends).
+### Out of scope (ask if you want)
+- Command palette (⌘K) for jump-to-page
+- Onboarding tour overlay highlighting each nav section on first login
+- Persistent "recently viewed" trends/ads dropdown in the header
+
