@@ -136,3 +136,7 @@
   background-size: 200% 100%;
   animation: shimmer 2s linear infinite;
 }
+
+/* Hide scrollbar for vertical swipe feed (TikTok-style) */
+.no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

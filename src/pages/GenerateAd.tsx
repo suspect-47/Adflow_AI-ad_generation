@@ -155,7 +155,7 @@ const GenerateAd = () => {
     }
   };
 
-  const saveAd = async () => {
+  const saveAd = async (publish = false) => {
     if (!ad || !user) return;
     const { error } = await supabase.from("generated_ads").insert({
       user_id: user.id,
@@ -165,9 +165,10 @@ const GenerateAd = () => {
       image_prompt: ad.image_prompt,
       image_url: adImage,
       brief: ad as any,
+      is_public: publish,
     });
     if (error) toast.error(error.message);
-    else toast.success("Saved to your library");
+    else toast.success(publish ? "Published to the public feed 🎉" : "Saved to your library");
   };
 
   const copyAd = () => {
@@ -244,8 +245,11 @@ const GenerateAd = () => {
                         <a href={adImage} download target="_blank" rel="noopener noreferrer"><Download className="w-3.5 h-3.5" /> Download</a>
                       </Button>
                     )}
-                    <Button size="sm" className="ml-auto bg-gradient-primary text-primary-foreground border-0" onClick={saveAd}>
+                    <Button size="sm" variant="outline" className="ml-auto" onClick={() => saveAd(false)}>
                       <Save className="w-3.5 h-3.5" /> Save
+                    </Button>
+                    <Button size="sm" className="bg-gradient-primary text-primary-foreground border-0" onClick={() => saveAd(true)}>
+                      <Sparkles className="w-3.5 h-3.5" /> Publish to Feed
                     </Button>
                   </div>
                 </>

@@ -10,6 +10,7 @@ import Onboarding from "./pages/Onboarding";
 import Trends from "./pages/Trends";
 import GenerateAd from "./pages/GenerateAd";
 import NotFound from "./pages/NotFound";
+import Feed from "./pages/Feed";
 
 const queryClient = new QueryClient();
 
@@ -21,7 +22,8 @@ const App = () => (
       <BrowserRouter>
         <AuthProvider>
           <Routes>
-            <Route path="/" element={<Navigate to="/trends" replace />} />
+            <Route path="/" element={<Navigate to="/feed" replace />} />
+            <Route path="/feed" element={<Feed />} />
             <Route path="/auth" element={<Auth />} />
             <Route path="/onboarding" element={<Onboarding />} />
             <Route path="/trends" element={<ProtectedRoute><Trends /></ProtectedRoute>} />

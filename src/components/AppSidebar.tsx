@@ -1,4 +1,4 @@
-import { Sparkles, TrendingUp, Wand2, LogOut, Settings } from "lucide-react";
+import { Sparkles, TrendingUp, Wand2, LogOut, Settings, Play } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import {
   Sidebar,
@@ -21,6 +21,7 @@ import { INDUSTRY_LABELS } from "@/services/trends";
 const items = [
   { title: "Trends", url: "/trends", icon: TrendingUp },
   { title: "Generate Ad", url: "/ads", icon: Wand2 },
+  { title: "Public Feed", url: "/feed", icon: Play },
 ];
 
 export const AppSidebar = () => {
