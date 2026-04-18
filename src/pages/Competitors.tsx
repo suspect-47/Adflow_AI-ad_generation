@@ -291,7 +291,12 @@ export default function Competitors() {
                   <Badge variant="outline" className="text-[10px] mb-2 font-mono uppercase tracking-wider">The lineup</Badge>
                   <h2 className="text-2xl sm:text-3xl font-display font-bold">Who you're up against</h2>
                 </div>
-                <p className="text-sm text-muted-foreground">{detail.competitors.length} brands analyzed</p>
+                <div className="flex items-center gap-3">
+                  <p className="text-sm text-muted-foreground">{detail.competitors.length} brands analyzed</p>
+                  <Button onClick={() => { setManualInput([""]); setManualOpen(true); }} size="sm" variant="outline">
+                    <Plus className="w-4 h-4 mr-1.5" /> Add competitors
+                  </Button>
+                </div>
               </div>
 
               <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
