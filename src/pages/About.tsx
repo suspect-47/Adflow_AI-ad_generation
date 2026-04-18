@@ -266,7 +266,7 @@ export default function About() {
             <Badge variant="outline" className="text-xs mb-3">Chapter 6</Badge>
             <h2 className="text-3xl font-display font-bold">Every room in the house</h2>
             <p className="text-muted-foreground mt-2">
-              The full app, grouped by what you came here to do. Click any card to jump in.
+              The full app, grouped by what you came here to do. The new <strong className="text-foreground">Competitors</strong> page even benchmarks you against Fortune 500 rivals — scraping their homepages with Firecrawl, pulling fresh news, and synthesizing differentiation tips. Click any card to jump in.
             </p>
           </div>
 

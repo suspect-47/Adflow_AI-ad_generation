@@ -18,6 +18,7 @@ import Community from "./pages/Community";
 import Discover from "./pages/Discover";
 import About from "./pages/About";
 import Analytics from "./pages/Analytics";
+import Competitors from "./pages/Competitors";
 
 const queryClient = new QueryClient();
 
@@ -39,6 +40,7 @@ const App = () => (
               <Route path="/ads" element={<ProtectedRoute><GenerateAd /></ProtectedRoute>} />
               <Route path="/my-ads" element={<ProtectedRoute><MyAds /></ProtectedRoute>} />
               <Route path="/analytics" element={<ProtectedRoute><Analytics /></ProtectedRoute>} />
+              <Route path="/competitors" element={<ProtectedRoute><Competitors /></ProtectedRoute>} />
               <Route path="/community" element={<ProtectedRoute><Community /></ProtectedRoute>} />
               <Route path="/about" element={<About />} />
               <Route path="*" element={<NotFound />} />
