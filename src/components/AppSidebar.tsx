@@ -35,7 +35,7 @@ export const AppSidebar = () => {
             <Sparkles className="w-4 h-4 text-primary-foreground" />
           </div>
           {!collapsed && (
-            <span className="text-xl font-display font-bold bg-gradient-primary bg-clip-text text-transparent">
+            <span className="text-xl font-display font-bold text-foreground">
               AdFlow
             </span>
           )}
