@@ -173,11 +173,10 @@ Deno.serve(async (req) => {
       if (platforms.includes("youtube")) {
         try {
           const yt = await runActor(ACTORS.youtube_shorts, {
-            searchQueries: seeds.map((s) => `#${s}`),
-            maxResults: 0,           // skip regular videos
-            maxResultsShorts: 5,     // 5 shorts per search query
+            searchQueries: seeds.slice(0, 3).map((s) => `${s} shorts`),
+            maxResults: 0,
+            maxResultsShorts: 4,
             maxResultStreams: 0,
-            sortingOrder: "views",
           }, APIFY_TOKEN);
           let ytCount = 0;
           yt.forEach((item) => {
