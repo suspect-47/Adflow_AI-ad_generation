@@ -291,6 +291,30 @@ const GenerateAd = () => {
               </Card>
             )}
 
+            {(trendBatch.length > 0 || adBatch.length > 0) && (
+              <Card className="p-3 bg-accent/40 border-primary/20">
+                <div className="flex items-center justify-between mb-2">
+                  <p className="text-xs text-primary font-medium">
+                    Fusing {trendBatch.length + adBatch.length} inspirations
+                  </p>
+                  <Badge variant="secondary">batch remix</Badge>
+                </div>
+                <div className="flex gap-2 overflow-x-auto no-scrollbar">
+                  {[...trendBatch, ...adBatch].map((it: any, i) => (
+                    <div key={i} className="shrink-0 w-14 h-14 rounded-lg overflow-hidden border border-border bg-muted">
+                      {it.thumbnail || it.image_url ? (
+                        <img src={it.thumbnail ?? it.image_url} alt="" className="w-full h-full object-cover" />
+                      ) : (
+                        <div className="w-full h-full bg-gradient-primary flex items-center justify-center">
+                          <Sparkles className="w-4 h-4 text-primary-foreground" />
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </Card>
+            )}
+
             <Card className={`overflow-hidden shadow-elegant border-border/50 transition-all ${generating ? "animate-pulse-border" : ""}`}>
               {generating ? (
                 <div className="aspect-[4/5] bg-gradient-canvas flex items-center justify-center relative overflow-hidden">
